@@ -54,7 +54,7 @@ const JOBS = {
     const p = { gl: 'us', hl: 'en', currency: 'USD' }, j = await search({ ...p, deep_search: 'true', exclude_conns: NO, layover_duration: '120,420' });
     const f = best(list(j).filter(viaOk).map((o) => ({ ...row(o), token: o.departure_token })), 4), d = f.find((x) => x.via === 'DEN') ?? f[0]; if (!d) return null;
     const kurs = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR').then((r) => r.json()).then((r) => r.rates.EUR).catch(() => null);
-    return { f: f.map(clean), kurs: kurs ?? 0.9354, kursEcht: !!kurs, bag: d.token ? await koffer(d, p, (o) => viaOk(o) && o.layovers[0].duration >= 60) : null };
+    return { de: jobs.main?.f?.find((x) => x.no === d.no)?.price, f: f.map(clean), kurs: kurs ?? 0.9354, kursEcht: !!kurs, bag: d.token ? await koffer(d, p, (o) => viaOk(o) && o.layovers[0].duration >= 60) : null };
   },
   koffer: async () => {
     const f = jobs.main?.f?.find((x) => x.via === 'DEN' && x.token) ?? jobs.main?.f?.find((x) => x.token); if (!f) return null;
@@ -72,7 +72,7 @@ if (W_HIN || W_RUECK) {
   if (!old || !day(W_HIN) || !day(W_RUECK) || W_RUECK <= W_HIN || Date.parse(W_HIN) < now) { console.log('Datum ungültig.'); process.exit(0); }
   const road = W_ART === 'road', id = `${road ? 'road' : 'phx'}_${W_HIN}_${W_RUECK}`, sane = (x) => x.price < 3000 * trip.adults, alt = Object.fromEntries(Object.entries(old.alt ?? {}).filter(([, a]) => a.f.every(sane))), days = { outbound_date: W_HIN, return_date: W_RUECK };
   if (!MOCK && alt[id]?.f?.length && now - alt[id].t < 6 * 36e5) { console.log('Noch frisch, keine Abfrage.'); process.exit(0); }
-  if ((old.used ?? 0) >= 32) alt[id] = { t: now, f: [], full: true };
+  if ((old.used ?? 0) >= 26) alt[id] = { t: now, f: [], full: true };
   else {
     let f;
     if (road) { f = []; for (const to of ['DEN', 'LAX']) f.push(...best(list(await search({ ...days, arrival_id: to, stops: '1', deep_search: 'true' })).map((o) => ({ ...row(o), to })).filter(sane), 2)); }
@@ -105,7 +105,7 @@ for (const n of todo) await run(n);
 // Tagesvergleich: gleiche Reisedauer, drei Tage früher bis drei Tage später.
 const alt = { ...(old?.alt ?? {}) }, shift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const tage = [-3, -2, -1, 1, 2, 3].map((n) => ({ hin: shift(trip.out, n), rueck: shift(trip.back, n) })).filter((x) => Date.parse(x.hin) > now + 864e5).map((x) => ({ ...x, id: `phx_${x.hin}_${x.rueck}` }));
-const neu = tage.filter((x) => !alt[x.id]?.scan), faellig = tage.filter((x) => alt[x.id]?.scan && now - alt[x.id].t > 44 * 36e5).sort((x, y) => alt[x.id].t - alt[y.id].t).slice(0, 3);
+const neu = tage.filter((x) => !alt[x.id]?.scan), faellig = tage.filter((x) => alt[x.id]?.scan && now - alt[x.id].t > 56 * 36e5).sort((x, y) => alt[x.id].t - alt[y.id].t).slice(0, 3);
 for (const x of neu.length ? neu : faellig) {
   const j = await search({ outbound_date: x.hin, return_date: x.rueck, deep_search: 'true', exclude_conns: NO, layover_duration: '120,420' });
   if (!j && alt[x.id]?.scan) { alt[x.id].t += 12 * 36e5; continue; }
