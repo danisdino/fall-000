@@ -25,6 +25,7 @@ const list = (j) => [...(j?.best_flights ?? []), ...(j?.other_flights ?? [])].fi
 const row = (o) => ({ via: o.layovers?.[0]?.id ?? null, air: [...new Set(o.flights.map((f) => f.airline))].join(' und '), no: o.flights.map((f) => f.flight_number).join(', '),
   dep: o.flights[0].departure_airport.time, arr: o.flights.at(-1).arrival_airport.time, seg: o.flights.map((f) => ({ n: f.flight_number, a: f.departure_airport.id, b: f.arrival_airport.id, d: f.departure_airport.time, e: f.arrival_airport.time, m: f.duration, p: f.airplane, bein: f.legroom, spaet: f.often_delayed_by_over_30_min || undefined })), dur: o.total_duration, lay: o.layovers?.[0]?.duration ?? 0, price: o.price });
 // Flugzeugtyp je Flugnummer, für Tage, an denen er fehlt.
+const konto = () => MOCK ? null : fetch('https://serpapi.com/account.json?api_key=' + SERPAPI_KEY).then((r) => r.json()).then((r) => { console.log('Suchen übrig:', r.total_searches_left, 'bis', r.plan_renewal_date ?? r.renewal_date ?? '?'); return r.total_searches_left ?? null; }).catch(() => null);
 const typen = { ...(old?.typen ?? {}) }, merk = (fs) => { for (const f of fs) for (const x of f?.seg ?? []) if (x.p) typen[x.n] = x.p; };
 const viaOk = (o) => o.layovers?.length === 1 && ['DEN', 'LAX'].includes(o.layovers[0].id);
 const best = (a, n) => a.sort((x, y) => x.price - y.price).slice(0, n);
@@ -113,9 +114,9 @@ if (W_HIN || W_RUECK) {
 const jobs = Object.fromEntries(Object.entries(old?.jobs ?? {}).filter(([n]) => JOBS[n]));
 const run = async (n) => { const f = await JOBS[n](); if (f) jobs[n] = { t: now, f }; else if (jobs[n]) jobs[n] = { ...jobs[n], miss: now }; else jobs[n] = { t: 0, f: null, miss: now }; };
 await run('main');
-const rest = Object.keys(JOBS).filter((n) => n !== 'main'), fresh = rest.filter((n) => !jobs[n]);
+const andere = Object.keys(JOBS).filter((n) => n !== 'main'), fresh = andere.filter((n) => !jobs[n]);
 // Kontingent schonen: pro Lauf ein großer oder zwei kleine Aufträge, und nur wenn sie alt genug sind.
-const BIG = ['us', 'direktDEN', 'direktLAX', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = rest.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 140 : 70) * 36e5).sort((x, y) => when(x) - when(y));
+const BIG = ['us', 'direktDEN', 'direktLAX', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = andere.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 140 : 70) * 36e5).sort((x, y) => when(x) - when(y));
 const todo = fresh.length ? fresh : BIG.includes(due[0]) ? due.slice(0, 1) : due.filter((n) => !BIG.includes(n)).slice(0, 2);
 for (const n of todo) await run(n);
 
@@ -131,6 +132,17 @@ for (const x of neu.length ? neu : faellig) {
   alt[x.id] = { t: now, f, scan: true, ins: ins(j) };
 }
 
+// Rückflugvergleich für den günstigsten Hinflugtag: drei Tage früher bis drei Tage später.
+const denLang = (f) => f.via === 'DEN' && f.lay >= 120, besterTag = [{ hin: trip.out, rueck: trip.back, f: jobs.main?.f ?? [] }, ...tage.map((x) => ({ ...x, f: alt[x.id]?.f ?? [] }))].map((x) => ({ ...x, p: Math.min(...x.f.filter(denLang).map((f) => f.price)) })).sort((x, y) => x.p - y.p)[0];
+if (besterTag && isFinite(besterTag.p)) {
+  const r = [-3, -2, -1, 1, 2, 3].map((n) => ({ b: shift(besterTag.rueck, n) })).map((x) => ({ ...x, id: `phx_${besterTag.hin}_${x.b}` })), offen = r.filter((x) => !alt[x.id]?.f || alt[x.id].full), alt3 = r.filter((x) => alt[x.id]?.f && now - alt[x.id].t > 96 * 36e5).sort((x, y) => alt[x.id].t - alt[y.id].t).slice(0, 2);
+  for (const x of offen.length ? offen : alt3) {
+    const j = await search({ outbound_date: besterTag.hin, return_date: x.b, deep_search: 'true', exclude_conns: NO, layover_duration: '120,420' }); if (!j) continue;
+    let f = best(list(j).filter(viaOk).map(row).filter((q) => q.price < 3000 * trip.adults), 6); f = f.filter((q) => q.price <= f[0].price * 2);
+    alt[x.id] = { ...(alt[x.id]?.scan ? { scan: true } : {}), t: now, f, back: alt[x.id]?.back };
+  }
+}
+const rest = await konto();
 const young = (n, h) => (jobs[n]?.f && now - jobs[n].t < h * 36e5 ? jobs[n].f : null);
 const seen = new Map();
 for (const n of ['main', 'kurz', 'lax']) for (const f of young(n, 48) ?? []) if (!seen.has(f.no + f.dep)) seen.set(f.no + f.dep, f);
@@ -142,6 +154,6 @@ const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 200)?.bag ??
 const hit = extra != null && Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + extra <= trip.alarm;
 const history = [...(old?.history ?? []), [now, flights[0].price]].slice(-400);
 merk([...flights, ...Object.values(alt).flatMap((a) => [...a.f, ...(a.back ? [a.back] : [])]), ...Object.values(bags).map((b) => b?.back), ...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])]);
-const data = { typen, t: now, trip, flights, road: [...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])], up: { prem: young('prem', 200)?.map(clean)[0] ?? null }, bags, us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, wunsch: old?.wunsch, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
+const data = { typen, rest, t: now, trip, flights, road: [...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])], up: { prem: young('prem', 200)?.map(clean)[0] ?? null }, bags, us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, wunsch: old?.wunsch, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
 await save(data);
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `alarm=${hit && !old?.hit}\n`);
