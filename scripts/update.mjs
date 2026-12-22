@@ -20,6 +20,7 @@ async function search(p) {
   if (!r.ok || j.error) { console.log('Abfrage ohne Ergebnis, Status', r.status); return null; }
   return j;
 }
+const clean = ({ token, ...f }) => f;
 const list = (j) => [...(j?.best_flights ?? []), ...(j?.other_flights ?? [])].filter((o) => o.price > 0 && o.flights?.length);
 const row = (o) => ({ via: o.layovers?.[0]?.id ?? null, air: [...new Set(o.flights.map((f) => f.airline))].join(' und '), no: o.flights.map((f) => f.flight_number).join(', '),
   dep: o.flights[0].departure_airport.time, arr: o.flights.at(-1).arrival_airport.time, dur: o.total_duration, lay: o.layovers?.[0]?.duration ?? 0, price: o.price });
@@ -27,43 +28,50 @@ const viaOk = (o) => o.layovers?.length === 1 && ['DEN', 'LAX'].includes(o.layov
 const best = (a, n) => a.sort((x, y) => x.price - y.price).slice(0, n);
 let url = old?.url;
 const ziel = async (p) => { const j = await search({ deep_search: 'true', exclude_conns: NO, ...p }); if (!j) return null; if (!p.travel_class) url = j.search_metadata?.google_flights_url ?? url; return best(list(j).filter(viaOk).map((o) => ({ ...row(o), token: o.departure_token })), 8); };
-const nonstop = async (to) => { const j = await search({ arrival_id: to, stops: '1', deep_search: 'true' }); return j && best(list(j).map((o) => ({ ...row(o), to })), 3); };
+// Kofferpreis: Hinflug -> Rückflug -> Tarife. Liefert günstigsten Tarif und günstigsten Tarif mit Aufgabegepäck.
+async function koffer(f, p, ok) {
+  const back = list(await search({ ...p, departure_token: f.token })).filter((o) => o.booking_token), by = (x, y) => x.price - y.price, pick = back.filter(ok).sort(by)[0] ?? back.sort(by)[0]; if (!pick) return null;
+  const j = await search({ ...p, booking_token: pick.booking_token, hl: 'en' });
+  const opt = (j?.booking_options ?? []).filter((o) => !o.separate_tickets && o.together?.price > 0).map((o) => ({ who: o.together.book_with, line: !!o.together.airline, name: o.together.option_title ?? '', price: o.together.price, bags: o.together.baggage_prices ?? [] })).sort(by);
+  if (!opt.length) return null;
+  const frei = opt.filter((o) => o.bags.some((b) => /checked bag.*free|free checked bag/i.test(b)));
+  console.log('Tarife:', opt.length, 'mit Koffer:', frei.length);
+  return { no: f.no, base: opt[0], mit: frei.find((o) => o.line) ?? frei[0] ?? null, back: row(pick) };
+}
+const nonstop = async (to) => { const p = { arrival_id: to, stops: '1' }, j = await search({ ...p, deep_search: 'true' }); if (!j) return null; const f = best(list(j).map((o) => ({ ...row(o), to, token: o.departure_token })), 3); if (!f.length) return null; return { f: f.map(clean), bag: f[0].token ? await koffer(f[0], p, (o) => !o.layovers?.length) : null }; };
 const JOBS = {
   main: () => ziel({ layover_duration: '120,420' }),
   kurz: () => ziel({}),
   lax: () => ziel({ layover_duration: '120,420', include_airlines: 'STAR_ALLIANCE', exclude_conns: NO + ',DEN,YYZ,YUL,YVR,IAH,FRA,ZRH,VIE' }),
-  den0: () => nonstop('DEN'),
-  lax0: () => nonstop('LAX'),
+  direktDEN: () => nonstop('DEN'),
+  direktLAX: () => nonstop('LAX'),
   prem: () => ziel({ travel_class: '2', layover_duration: '90,480' }),
   biz: () => ziel({ travel_class: '3', layover_duration: '90,480' }),
   koffer: async () => {
     const f = jobs.main?.f?.find((x) => x.via === 'DEN' && x.token) ?? jobs.main?.f?.find((x) => x.token); if (!f) return null;
-    const back = list(await search({ departure_token: f.token })).filter((o) => o.booking_token), pick = back.filter(viaOk).filter((o) => o.layovers[0].duration >= 60).sort((x, y) => x.price - y.price)[0] ?? back.sort((x, y) => x.price - y.price)[0]; if (!pick) return null;
-    const j = await search({ booking_token: pick.booking_token, hl: 'en' });
-    const opt = (j?.booking_options ?? []).filter((o) => !o.separate_tickets && o.together?.price > 0).map((o) => ({ who: o.together.book_with, line: !!o.together.airline, name: o.together.option_title ?? '', price: o.together.price, bags: o.together.baggage_prices ?? [] }));
-    if (!opt.length) return null; opt.sort((x, y) => x.price - y.price);
-    const frei = opt.filter((o) => o.bags.some((b) => /1st checked bag.*free|1 free checked bag|free checked bag/i.test(b)));
-    console.log('Tarife:', opt.length, 'mit Koffer:', frei.length);
-    return { no: f.no, base: opt[0], mit: frei.find((o) => o.line) ?? frei[0] ?? null, back: row(pick), bags: [...new Set(opt.flatMap((o) => o.bags))].slice(0, 8) };
+    return koffer(f, {}, (o) => viaOk(o) && o.layovers[0].duration >= 60);
   }
 };
-const jobs = { ...(old?.jobs ?? {}) };
-const run = async (n) => { const f = await JOBS[n](); if (f) jobs[n] = { t: now, f }; else if (jobs[n]) jobs[n] = { ...jobs[n], t: jobs[n].t + 36e5 }; else jobs[n] = { t: 0, f: null, miss: now }; };
+const jobs = Object.fromEntries(Object.entries(old?.jobs ?? {}).filter(([n]) => JOBS[n]));
+const run = async (n) => { const f = await JOBS[n](); if (f) jobs[n] = { t: now, f }; else if (jobs[n]) jobs[n] = { ...jobs[n], miss: now }; else jobs[n] = { t: 0, f: null, miss: now }; };
 await run('main');
 const rest = Object.keys(JOBS).filter((n) => n !== 'main'), fresh = rest.filter((n) => !jobs[n]);
-const todo = fresh.length ? fresh : rest.sort((x, y) => (jobs[x].miss ?? jobs[x].t) - (jobs[y].miss ?? jobs[y].t)).slice(0, 2);
+// Kontingent schonen: pro Lauf ein großer oder zwei kleine Aufträge, und nur wenn sie alt genug sind.
+const BIG = ['direktDEN', 'direktLAX', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = rest.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 52 : 34) * 36e5).sort((x, y) => when(x) - when(y));
+const todo = fresh.length ? fresh : BIG.includes(due[0]) ? due.slice(0, 1) : due.filter((n) => !BIG.includes(n)).slice(0, 2);
 for (const n of todo) await run(n);
 
 const young = (n, h) => (jobs[n]?.f && now - jobs[n].t < h * 36e5 ? jobs[n].f : null);
 const seen = new Map();
 for (const n of ['main', 'kurz', 'lax']) for (const f of young(n, 48) ?? []) if (!seen.has(f.no + f.dep)) seen.set(f.no + f.dep, f);
-const clean = ({ token, ...f }) => f, all = [...seen.values()].map(clean).sort((x, y) => x.price - y.price), flights = all.filter((f) => f.price <= all[0].price * 2);
+const all = [...seen.values()].map(clean).sort((x, y) => x.price - y.price), flights = all.filter((f) => f.price <= all[0].price * 2);
 console.log('Abfragen:', count, 'Verbindungen:', flights.length, 'Aufträge:', todo.join(' '));
 if (!flights.length) { console.log('Keine passende Verbindung gefunden, alter Stand bleibt.'); process.exit(0); }
-const bag = young('koffer', 96), extra = bag?.mit ? Math.max(0, bag.mit.price - bag.base.price) : null;
-const bestLong = Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + (extra ?? 0), hit = bestLong <= trip.alarm;
+const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 120)?.bag ?? null, LAX: young('direktLAX', 120)?.bag ?? null }, extra = bags.PHX?.mit ? Math.max(0, bags.PHX.mit.price - bags.PHX.base.price) : null;
+// Die Grenze gilt für den Preis mit Koffer und mindestens zwei Stunden Umstieg.
+const hit = extra != null && Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + extra <= trip.alarm;
 const history = [...(old?.history ?? []), [now, flights[0].price]].slice(-400);
-const data = { t: now, trip, flights, road: best([...(young('den0', 96) ?? []), ...(young('lax0', 96) ?? [])], 6), up: { prem: young('prem', 96)?.map(clean)[0] ?? null, biz: young('biz', 96)?.map(clean)[0] ?? null }, bag, extra, history, url, hit, jobs };
+const data = { t: now, trip, flights, road: [...(young('direktDEN', 120)?.f ?? []), ...(young('direktLAX', 120)?.f ?? [])], up: { prem: young('prem', 96)?.map(clean)[0] ?? null, biz: young('biz', 96)?.map(clean)[0] ?? null }, bags, history, url, hit, jobs };
 const s = c.getRandomValues(new Uint8Array(16)), v = c.getRandomValues(new Uint8Array(12));
 fs.writeFileSync(FILE, JSON.stringify({ t: now, s: b64(s), v: b64(v), c: b64(await c.subtle.encrypt({ name: 'AES-GCM', iv: v }, await key(s, 'encrypt'), enc.encode(JSON.stringify(data)))) }) + '\n');
 console.log('Neuer Stand gespeichert.');
