@@ -7,6 +7,7 @@ on:
       hin: { required: false, type: string }
       rueck: { required: false, type: string }
       art: { required: false, type: string }
+      flex: { required: false, type: string }
 permissions:
   contents: write
   issues: write
@@ -29,6 +30,7 @@ jobs:
           W_HIN: ${{ inputs.hin }}
           W_RUECK: ${{ inputs.rueck }}
           W_ART: ${{ inputs.art }}
+          W_FLEX: ${{ inputs.flex }}
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

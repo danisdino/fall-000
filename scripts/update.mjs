@@ -1,7 +1,7 @@
 // Holt Preise, verschlüsselt sie und legt sie in cockpit/daten.json ab.
 import { webcrypto as c } from 'node:crypto';
 import fs from 'node:fs';
-const { SERPAPI_KEY, COCKPIT_CODE, REISE, MOCK, START_TOKEN, W_HIN, W_RUECK, W_ART } = process.env;
+const { SERPAPI_KEY, COCKPIT_CODE, REISE, MOCK, START_TOKEN, W_HIN, W_RUECK, W_ART, W_FLEX } = process.env;
 const FILE = 'cockpit/daten.json', enc = new TextEncoder(), b64 = (u) => Buffer.from(u).toString('base64'), un = (s) => Buffer.from(s, 'base64');
 if (!COCKPIT_CODE || !REISE || !(SERPAPI_KEY || MOCK)) { console.error('Es fehlt ein Secret: SERPAPI_KEY, COCKPIT_CODE oder REISE.'); process.exit(1); }
 let trip; try { trip = JSON.parse(REISE); } catch { console.error('REISE ist kein gültiges JSON.'); process.exit(1); }
@@ -49,17 +49,6 @@ const JOBS = {
   direktDEN: () => nonstop('DEN'),
   direktLAX: () => nonstop('LAX'),
   prem: () => ziel({ travel_class: '2', layover_duration: '90,480' }),
-  // Anderer Abflughafen: fester Termin und der bisher günstigste Tag.
-  fra: async () => {
-    const low = Object.entries(old?.alt ?? {}).filter(([k, a]) => k.startsWith('phx_') && a.scan && a.f?.length).sort((x, y) => x[1].f[0].price - y[1].f[0].price || (x[0] < y[0] ? 1 : -1))[0]?.[0].split('_');
-    const out = [];
-    for (const [hin, rueck] of [[trip.out, trip.back], ...(low ? [[low[1], low[2]]] : [])]) {
-      const alle = list(await search({ departure_id: 'FRA', outbound_date: hin, return_date: rueck, deep_search: 'true', exclude_conns: NO.replace('FRA', '') }));
-      console.log('Treffer:', alle.length, 'über', [...new Set(alle.map((o) => o.layovers?.map((l) => l.id).join('+') || 'direkt'))].join(' '));
-      out.push(...best(alle.filter((o) => !o.layovers?.length || viaOk(o)).map(row).filter((r) => r.price < 3000 * trip.adults), 4).map((r) => ({ ...r, from: 'FRA', out: hin, back: rueck })));
-    }
-    return out.length ? out : null;
-  },
   // Dieselbe Strecke, aber wie aus den USA gebucht, in Dollar.
   us: async () => {
     const p = { gl: 'us', hl: 'en', currency: 'USD' }, j = await search({ ...p, deep_search: 'true', exclude_conns: NO, layover_duration: '120,420' });
@@ -81,27 +70,36 @@ async function save(data) {
 if (W_HIN || W_RUECK) {
   const day = (x) => /^\d{4}-\d\d-\d\d$/.test(x ?? '') && !isNaN(Date.parse(x));
   if (!old || !day(W_HIN) || !day(W_RUECK) || W_RUECK <= W_HIN || Date.parse(W_HIN) < now) { console.log('Datum ungültig.'); process.exit(0); }
-  const road = W_ART === 'road', id = `${road ? 'road' : 'phx'}_${W_HIN}_${W_RUECK}`, sane = (x) => x.price < 3000 * trip.adults, alt = Object.fromEntries(Object.entries(old.alt ?? {}).filter(([, a]) => a.f.every(sane))), days = { outbound_date: W_HIN, return_date: W_RUECK };
-  if (!MOCK && alt[id]?.f?.length && now - alt[id].t < 6 * 36e5) { console.log('Noch frisch, keine Abfrage.'); process.exit(0); }
-  if ((old.used ?? 0) >= 26) alt[id] = { t: now, f: [], full: true };
-  else {
-    let f;
-    if (road) { f = []; for (const to of ['DEN', 'LAX']) f.push(...best(list(await search({ ...days, arrival_id: to, stops: '1', deep_search: 'true' })).map((o) => ({ ...row(o), to })).filter(sane), 2)); }
+  const road = W_ART === 'road', LIMIT = 50, tag = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), name = (b) => `${road ? 'road' : 'phx'}_${W_HIN}_${b}`;
+  const sane = (x) => x.price < 3000 * trip.adults, alt = { ...(old.alt ?? {}) }, voll = () => (old.used ?? 0) + count >= LIMIT;
+  // Mit W_FLEX: Rückflug am Wunschtag, einen Tag davor und einen danach.
+  const tage = (!road && W_FLEX === '1' ? [0, -1, 1] : [0]).map((n) => tag(W_RUECK, n)).filter((b) => b > W_HIN);
+  for (const b of tage) {
+    const id = name(b), days = { outbound_date: W_HIN, return_date: b };
+    if (alt[id]?.f && !alt[id].full && now - alt[id].t < 20 * 36e5) continue;
+    if (voll()) { if (!alt[id]?.f?.length) alt[id] = { t: now, f: [], full: true }; continue; }
+    let f = [];
+    if (road) for (const to of ['DEN', 'LAX']) f.push(...best(list(await search({ ...days, arrival_id: to, stops: '1', deep_search: 'true' })).map((o) => ({ ...row(o), to })).filter(sane), 2));
     else {
-      f = [];
-      // erst wie beim festen Termin, dann ohne Umstiegsfilter
-      for (const p of [{ layover_duration: '120,420' }, {}]) {
-        const all = list(await search({ ...days, deep_search: 'true', exclude_conns: NO, ...p }));
-        console.log('Treffer:', all.length, 'über', [...new Set(all.map((o) => o.layovers?.map((l) => l.id).join('+')))].join(' '));
-        f = best(all.filter(viaOk).map(row).filter(sane), 6); if (f.length) break;
+      for (const p of W_FLEX === '1' ? [{ layover_duration: '120,420' }] : [{ layover_duration: '120,420' }, {}]) {
+        f = best(list(await search({ ...days, deep_search: 'true', exclude_conns: NO, ...p })).filter(viaOk).map((o) => ({ ...row(o), token: o.departure_token })).filter(sane), 6); if (f.length) break;
       }
       f = f.filter((x) => x.price <= f[0].price * 2);
     }
-    alt[id] = { t: now, f };
+    alt[id] = { ...(alt[id]?.scan ? { scan: true } : {}), t: now, f };
   }
-  const keep = Object.entries(alt).sort((x, y) => y[1].t - x[1].t).slice(0, 26);
-  console.log('Abfragen:', count, 'Verbindungen:', alt[id].f.length);
-  await save({ ...old, alt: Object.fromEntries(keep), used: (old.used ?? 0) + count, start: START_TOKEN || undefined });
+  // Zum günstigsten Tag die passende Rückverbindung holen.
+  if (!road) {
+    const w = tage.map((b) => ({ b, a: alt[name(b)] })).filter((x) => x.a?.f?.length).sort((x, y) => x.a.f[0].price - y.a.f[0].price)[0], f = w?.a.f.find((x) => x.token && x.via === 'DEN' && x.price === w.a.f[0].price) ?? w?.a.f.find((x) => x.token);
+    if (f && !w.a.back && !voll()) {
+      const by = (x, y) => x.price - y.price || x.total_duration - y.total_duration, r = list(await search({ outbound_date: W_HIN, return_date: w.b, departure_token: f.token })), pick = r.filter((o) => viaOk(o) && o.layovers[0].duration >= 75).sort(by)[0] ?? r.sort(by)[0];
+      if (pick) w.a.back = row(pick);
+    }
+  }
+  for (const a of Object.values(alt)) a.f = a.f.map(clean);
+  const keep = Object.entries(alt).sort((x, y) => y[1].t - x[1].t).slice(0, 40);
+  console.log('Abfragen:', count);
+  await save({ ...old, alt: Object.fromEntries(keep), wunsch: { id: name(W_RUECK), t: now }, used: (old.used ?? 0) + count, start: START_TOKEN || undefined });
   process.exit(0);
 }
 const jobs = Object.fromEntries(Object.entries(old?.jobs ?? {}).filter(([n]) => JOBS[n]));
@@ -109,14 +107,14 @@ const run = async (n) => { const f = await JOBS[n](); if (f) jobs[n] = { t: now,
 await run('main');
 const rest = Object.keys(JOBS).filter((n) => n !== 'main'), fresh = rest.filter((n) => !jobs[n]);
 // Kontingent schonen: pro Lauf ein großer oder zwei kleine Aufträge, und nur wenn sie alt genug sind.
-const BIG = ['us', 'fra', 'direktDEN', 'direktLAX', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = rest.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 92 : 46) * 36e5).sort((x, y) => when(x) - when(y));
+const BIG = ['us', 'direktDEN', 'direktLAX', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = rest.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 140 : 70) * 36e5).sort((x, y) => when(x) - when(y));
 const todo = fresh.length ? fresh : BIG.includes(due[0]) ? due.slice(0, 1) : due.filter((n) => !BIG.includes(n)).slice(0, 2);
 for (const n of todo) await run(n);
 
 // Tagesvergleich: gleiche Reisedauer, drei Tage früher bis drei Tage später.
 const alt = { ...(old?.alt ?? {}) }, shift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const tage = [-3, -2, -1, 1, 2, 3].map((n) => ({ hin: shift(trip.out, n), rueck: shift(trip.back, n) })).filter((x) => Date.parse(x.hin) > now + 864e5).map((x) => ({ ...x, id: `phx_${x.hin}_${x.rueck}` }));
-const neu = tage.filter((x) => !alt[x.id]?.scan), faellig = tage.filter((x) => alt[x.id]?.scan && now - alt[x.id].t > 56 * 36e5).sort((x, y) => alt[x.id].t - alt[y.id].t).slice(0, 3);
+const neu = tage.filter((x) => !alt[x.id]?.scan), faellig = tage.filter((x) => alt[x.id]?.scan && now - alt[x.id].t > 72 * 36e5).sort((x, y) => alt[x.id].t - alt[y.id].t).slice(0, 3);
 for (const x of neu.length ? neu : faellig) {
   const j = await search({ outbound_date: x.hin, return_date: x.rueck, deep_search: 'true', exclude_conns: NO, layover_duration: '120,420' });
   if (!j && alt[x.id]?.scan) { alt[x.id].t += 12 * 36e5; continue; }
@@ -131,10 +129,10 @@ for (const n of ['main', 'kurz', 'lax']) for (const f of young(n, 48) ?? []) if 
 const all = [...seen.values()].map(clean).sort((x, y) => x.price - y.price), flights = all.filter((f) => f.price <= all[0].price * 2);
 console.log('Abfragen:', count, 'Verbindungen:', flights.length, 'Aufträge:', todo.join(' '));
 if (!flights.length) { console.log('Keine passende Verbindung gefunden, alter Stand bleibt.'); process.exit(0); }
-const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 120)?.bag ?? null, LAX: young('direktLAX', 120)?.bag ?? null }, extra = bags.PHX?.mit ? Math.max(0, bags.PHX.mit.price - bags.PHX.base.price) : null;
+const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 200)?.bag ?? null, LAX: young('direktLAX', 200)?.bag ?? null }, extra = bags.PHX?.mit ? Math.max(0, bags.PHX.mit.price - bags.PHX.base.price) : null;
 // Die Grenze gilt für den Preis mit Koffer und mindestens zwei Stunden Umstieg.
 const hit = extra != null && Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + extra <= trip.alarm;
 const history = [...(old?.history ?? []), [now, flights[0].price]].slice(-400);
-const data = { t: now, trip, flights, road: [...(young('direktDEN', 120)?.f ?? []), ...(young('direktLAX', 120)?.f ?? [])], up: { prem: young('prem', 96)?.map(clean)[0] ?? null }, bags, fra: young('fra', 130) ?? [], us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
+const data = { t: now, trip, flights, road: [...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])], up: { prem: young('prem', 200)?.map(clean)[0] ?? null }, bags, us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, wunsch: old?.wunsch, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
 await save(data);
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `alarm=${hit && !old?.hit}\n`);
