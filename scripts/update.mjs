@@ -96,12 +96,14 @@ if (W_HIN || W_RUECK) {
     const hol = () => w?.a.f.find((x) => x.token && x.via === 'DEN' && x.price === w.a.f[0].price) ?? w?.a.f.find((x) => x.token);
     let f = hol();
     if (w && !f && !w.a.back && !voll()) { const n = best(list(await search({ outbound_date: W_HIN, return_date: w.b, deep_search: 'true', exclude_conns: NO, layover_duration: '120,420' })).filter(viaOk).map((o) => ({ ...row(o), token: o.departure_token })).filter(sane), 6); if (n.length) { w.a.f = n; w.a.t = now; f = hol(); } }
+    if (w?.a.back?.lay > 420) delete w.a.back;
     if (f && !w.a.back && !voll()) {
-      const by = (x, y) => x.price - y.price || x.total_duration - y.total_duration, r = list(await search({ outbound_date: W_HIN, return_date: w.b, departure_token: f.token })), pick = r.filter((o) => viaOk(o) && o.layovers[0].duration >= 75).sort(by)[0] ?? r.sort(by)[0];
+      const by = (x, y) => x.price - y.price || x.total_duration - y.total_duration, r = list(await search({ outbound_date: W_HIN, return_date: w.b, departure_token: f.token, deep_search: 'true', exclude_conns: NO })), gut = (o) => viaOk(o) && o.layovers[0].duration >= 75 && o.layovers[0].duration <= 420, pick = r.filter(gut).sort(by)[0];
+      console.log('Rückflüge:', r.length, 'passend:', r.filter(gut).length);
       if (pick) w.a.back = row(pick);
     }
   }
-  for (const a of Object.values(alt)) a.f = a.f.map(clean);
+  for (const a of Object.values(alt)) { a.f = a.f.map(clean); if (a.back?.lay > 420) delete a.back; }
   const keep = Object.entries(alt).sort((x, y) => y[1].t - x[1].t).slice(0, 40);
   console.log('Abfragen:', count);
   merk([...Object.values(alt).flatMap((a) => [...a.f, ...(a.back ? [a.back] : [])])]);
