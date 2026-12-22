@@ -47,7 +47,6 @@ const JOBS = {
   direktDEN: () => nonstop('DEN'),
   direktLAX: () => nonstop('LAX'),
   prem: () => ziel({ travel_class: '2', layover_duration: '90,480' }),
-  biz: () => ziel({ travel_class: '3', layover_duration: '90,480' }),
   koffer: async () => {
     const f = jobs.main?.f?.find((x) => x.via === 'DEN' && x.token) ?? jobs.main?.f?.find((x) => x.token); if (!f) return null;
     return koffer(f, {}, (o) => viaOk(o) && o.layovers[0].duration >= 60);
@@ -72,7 +71,7 @@ const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 120)?.bag ??
 // Die Grenze gilt für den Preis mit Koffer und mindestens zwei Stunden Umstieg.
 const hit = extra != null && Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + extra <= trip.alarm;
 const history = [...(old?.history ?? []), [now, flights[0].price]].slice(-400);
-const data = { t: now, trip, flights, road: [...(young('direktDEN', 120)?.f ?? []), ...(young('direktLAX', 120)?.f ?? [])], up: { prem: young('prem', 96)?.map(clean)[0] ?? null, biz: young('biz', 96)?.map(clean)[0] ?? null }, bags, history, url, hit, jobs };
+const data = { t: now, trip, flights, road: [...(young('direktDEN', 120)?.f ?? []), ...(young('direktLAX', 120)?.f ?? [])], up: { prem: young('prem', 96)?.map(clean)[0] ?? null }, bags, history, url, hit, jobs };
 const s = c.getRandomValues(new Uint8Array(16)), v = c.getRandomValues(new Uint8Array(12));
 fs.writeFileSync(FILE, JSON.stringify({ t: now, s: b64(s), v: b64(v), c: b64(await c.subtle.encrypt({ name: 'AES-GCM', iv: v }, await key(s, 'encrypt'), enc.encode(JSON.stringify(data)))) }) + '\n');
 console.log('Neuer Stand gespeichert.');
