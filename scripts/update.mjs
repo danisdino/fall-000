@@ -90,7 +90,10 @@ if (W_HIN || W_RUECK) {
   }
   // Zum günstigsten Tag die passende Rückverbindung holen.
   if (!road) {
-    const w = tage.map((b) => ({ b, a: alt[name(b)] })).filter((x) => x.a?.f?.length).sort((x, y) => x.a.f[0].price - y.a.f[0].price)[0], f = w?.a.f.find((x) => x.token && x.via === 'DEN' && x.price === w.a.f[0].price) ?? w?.a.f.find((x) => x.token);
+    const w = tage.map((b) => ({ b, a: alt[name(b)] })).filter((x) => x.a?.f?.length).sort((x, y) => x.a.f[0].price - y.a.f[0].price)[0];
+    const hol = () => w?.a.f.find((x) => x.token && x.via === 'DEN' && x.price === w.a.f[0].price) ?? w?.a.f.find((x) => x.token);
+    let f = hol();
+    if (w && !f && !w.a.back && !voll()) { const n = best(list(await search({ outbound_date: W_HIN, return_date: w.b, deep_search: 'true', exclude_conns: NO, layover_duration: '120,420' })).filter(viaOk).map((o) => ({ ...row(o), token: o.departure_token })).filter(sane), 6); if (n.length) { w.a.f = n; w.a.t = now; f = hol(); } }
     if (f && !w.a.back && !voll()) {
       const by = (x, y) => x.price - y.price || x.total_duration - y.total_duration, r = list(await search({ outbound_date: W_HIN, return_date: w.b, departure_token: f.token })), pick = r.filter((o) => viaOk(o) && o.layovers[0].duration >= 75).sort(by)[0] ?? r.sort(by)[0];
       if (pick) w.a.back = row(pick);
