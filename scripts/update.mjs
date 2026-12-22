@@ -49,6 +49,17 @@ const JOBS = {
   direktDEN: () => nonstop('DEN'),
   direktLAX: () => nonstop('LAX'),
   prem: () => ziel({ travel_class: '2', layover_duration: '90,480' }),
+  // Anderer Abflughafen: fester Termin und der bisher günstigste Tag.
+  fra: async () => {
+    const low = Object.entries(old?.alt ?? {}).filter(([k, a]) => k.startsWith('phx_') && a.scan && a.f?.length).sort((x, y) => x[1].f[0].price - y[1].f[0].price || (x[0] < y[0] ? 1 : -1))[0]?.[0].split('_');
+    const out = [];
+    for (const [hin, rueck] of [[trip.out, trip.back], ...(low ? [[low[1], low[2]]] : [])]) {
+      const alle = list(await search({ departure_id: 'FRA', outbound_date: hin, return_date: rueck, deep_search: 'true', exclude_conns: NO.replace('FRA', '') }));
+      console.log('Treffer:', alle.length, 'über', [...new Set(alle.map((o) => o.layovers?.map((l) => l.id).join('+') || 'direkt'))].join(' '));
+      out.push(...best(alle.filter((o) => !o.layovers?.length || viaOk(o)).map(row).filter((r) => r.price < 3000 * trip.adults), 4).map((r) => ({ ...r, from: 'FRA', out: hin, back: rueck })));
+    }
+    return out.length ? out : null;
+  },
   // Dieselbe Strecke, aber wie aus den USA gebucht, in Dollar.
   us: async () => {
     const p = { gl: 'us', hl: 'en', currency: 'USD' }, j = await search({ ...p, deep_search: 'true', exclude_conns: NO, layover_duration: '120,420' });
@@ -98,7 +109,7 @@ const run = async (n) => { const f = await JOBS[n](); if (f) jobs[n] = { t: now,
 await run('main');
 const rest = Object.keys(JOBS).filter((n) => n !== 'main'), fresh = rest.filter((n) => !jobs[n]);
 // Kontingent schonen: pro Lauf ein großer oder zwei kleine Aufträge, und nur wenn sie alt genug sind.
-const BIG = ['us', 'direktDEN', 'direktLAX', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = rest.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 92 : 46) * 36e5).sort((x, y) => when(x) - when(y));
+const BIG = ['us', 'fra', 'direktDEN', 'direktLAX', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = rest.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 92 : 46) * 36e5).sort((x, y) => when(x) - when(y));
 const todo = fresh.length ? fresh : BIG.includes(due[0]) ? due.slice(0, 1) : due.filter((n) => !BIG.includes(n)).slice(0, 2);
 for (const n of todo) await run(n);
 
@@ -124,6 +135,6 @@ const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 120)?.bag ??
 // Die Grenze gilt für den Preis mit Koffer und mindestens zwei Stunden Umstieg.
 const hit = extra != null && Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + extra <= trip.alarm;
 const history = [...(old?.history ?? []), [now, flights[0].price]].slice(-400);
-const data = { t: now, trip, flights, road: [...(young('direktDEN', 120)?.f ?? []), ...(young('direktLAX', 120)?.f ?? [])], up: { prem: young('prem', 96)?.map(clean)[0] ?? null }, bags, us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
+const data = { t: now, trip, flights, road: [...(young('direktDEN', 120)?.f ?? []), ...(young('direktLAX', 120)?.f ?? [])], up: { prem: young('prem', 96)?.map(clean)[0] ?? null }, bags, fra: young('fra', 130) ?? [], us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
 await save(data);
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `alarm=${hit && !old?.hit}\n`);
