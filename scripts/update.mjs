@@ -61,13 +61,13 @@ async function save(data) {
 if (W_HIN || W_RUECK) {
   const day = (x) => /^\d{4}-\d\d-\d\d$/.test(x ?? '') && !isNaN(Date.parse(x));
   if (!old || !day(W_HIN) || !day(W_RUECK) || W_RUECK <= W_HIN || Date.parse(W_HIN) < now) { console.log('Datum ungültig.'); process.exit(0); }
-  const road = W_ART === 'road', id = `${road ? 'road' : 'phx'}_${W_HIN}_${W_RUECK}`, alt = { ...(old.alt ?? {}) }, days = { outbound_date: W_HIN, return_date: W_RUECK };
+  const road = W_ART === 'road', id = `${road ? 'road' : 'phx'}_${W_HIN}_${W_RUECK}`, sane = (x) => x.price < 3000 * trip.adults, alt = Object.fromEntries(Object.entries(old.alt ?? {}).filter(([, a]) => a.f.every(sane))), days = { outbound_date: W_HIN, return_date: W_RUECK };
   if (alt[id]?.f?.length && now - alt[id].t < 6 * 36e5) { console.log('Noch frisch, keine Abfrage.'); process.exit(0); }
   if ((old.used ?? 0) >= 36) alt[id] = { t: now, f: [], full: true };
   else {
     let f;
-    if (road) { f = []; for (const to of ['DEN', 'LAX']) f.push(...best(list(await search({ ...days, arrival_id: to, stops: '1', deep_search: 'true' })).map((o) => ({ ...row(o), to })), 2)); }
-    else { const j = await search({ ...days, deep_search: 'true', exclude_conns: NO }); f = best(list(j).filter(viaOk).map(row), 6); f = f.filter((x) => x.price <= f[0].price * 2); }
+    if (road) { f = []; for (const to of ['DEN', 'LAX']) f.push(...best(list(await search({ ...days, arrival_id: to, stops: '1', deep_search: 'true' })).map((o) => ({ ...row(o), to })).filter(sane), 2)); }
+    else { const j = await search({ ...days, deep_search: 'true', exclude_conns: NO, include_airlines: 'STAR_ALLIANCE', layover_duration: '60,420' }); f = best(list(j).filter(viaOk).map(row).filter(sane), 6); f = f.filter((x) => x.price <= f[0].price * 2); }
     alt[id] = { t: now, f };
   }
   const keep = Object.entries(alt).sort((x, y) => y[1].t - x[1].t).slice(0, 20);
