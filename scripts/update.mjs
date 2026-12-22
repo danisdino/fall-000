@@ -1,7 +1,7 @@
 // Holt Preise, verschlüsselt sie und legt sie in cockpit/daten.json ab.
 import { webcrypto as c } from 'node:crypto';
 import fs from 'node:fs';
-const { SERPAPI_KEY, COCKPIT_CODE, REISE, MOCK } = process.env;
+const { SERPAPI_KEY, COCKPIT_CODE, REISE, MOCK, START_TOKEN, W_HIN, W_RUECK, W_ART } = process.env;
 const FILE = 'cockpit/daten.json', enc = new TextEncoder(), b64 = (u) => Buffer.from(u).toString('base64'), un = (s) => Buffer.from(s, 'base64');
 if (!COCKPIT_CODE || !REISE || !(SERPAPI_KEY || MOCK)) { console.error('Es fehlt ein Secret: SERPAPI_KEY, COCKPIT_CODE oder REISE.'); process.exit(1); }
 let trip; try { trip = JSON.parse(REISE); } catch { console.error('REISE ist kein gültiges JSON.'); process.exit(1); }
@@ -52,6 +52,29 @@ const JOBS = {
     return koffer(f, {}, (o) => viaOk(o) && o.layovers[0].duration >= 60);
   }
 };
+async function save(data) {
+  const s = c.getRandomValues(new Uint8Array(16)), v = c.getRandomValues(new Uint8Array(12));
+  fs.writeFileSync(FILE, JSON.stringify({ t: now, s: b64(s), v: b64(v), c: b64(await c.subtle.encrypt({ name: 'AES-GCM', iv: v }, await key(s, 'encrypt'), enc.encode(JSON.stringify(data)))) }) + '\n');
+  console.log('Neuer Stand gespeichert.');
+}
+// Andere Reisedaten: eigene kleine Abfrage, der normale Stand bleibt unberührt.
+if (W_HIN || W_RUECK) {
+  const day = (x) => /^\d{4}-\d\d-\d\d$/.test(x ?? '') && !isNaN(Date.parse(x));
+  if (!old || !day(W_HIN) || !day(W_RUECK) || W_RUECK <= W_HIN || Date.parse(W_HIN) < now) { console.log('Datum ungültig.'); process.exit(0); }
+  const road = W_ART === 'road', id = `${road ? 'road' : 'phx'}_${W_HIN}_${W_RUECK}`, alt = { ...(old.alt ?? {}) }, days = { outbound_date: W_HIN, return_date: W_RUECK };
+  if (alt[id]?.f?.length && now - alt[id].t < 6 * 36e5) { console.log('Noch frisch, keine Abfrage.'); process.exit(0); }
+  if ((old.used ?? 0) >= 36) alt[id] = { t: now, f: [], full: true };
+  else {
+    let f;
+    if (road) { f = []; for (const to of ['DEN', 'LAX']) f.push(...best(list(await search({ ...days, arrival_id: to, stops: '1', deep_search: 'true' })).map((o) => ({ ...row(o), to })), 2)); }
+    else { const j = await search({ ...days, deep_search: 'true', exclude_conns: NO }); f = best(list(j).filter(viaOk).map(row), 6); f = f.filter((x) => x.price <= f[0].price * 2); }
+    alt[id] = { t: now, f };
+  }
+  const keep = Object.entries(alt).sort((x, y) => y[1].t - x[1].t).slice(0, 20);
+  console.log('Abfragen:', count, 'Verbindungen:', alt[id].f.length);
+  await save({ ...old, alt: Object.fromEntries(keep), used: (old.used ?? 0) + count, start: START_TOKEN || undefined });
+  process.exit(0);
+}
 const jobs = Object.fromEntries(Object.entries(old?.jobs ?? {}).filter(([n]) => JOBS[n]));
 const run = async (n) => { const f = await JOBS[n](); if (f) jobs[n] = { t: now, f }; else if (jobs[n]) jobs[n] = { ...jobs[n], miss: now }; else jobs[n] = { t: 0, f: null, miss: now }; };
 await run('main');
@@ -71,8 +94,6 @@ const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 120)?.bag ??
 // Die Grenze gilt für den Preis mit Koffer und mindestens zwei Stunden Umstieg.
 const hit = extra != null && Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + extra <= trip.alarm;
 const history = [...(old?.history ?? []), [now, flights[0].price]].slice(-400);
-const data = { t: now, trip, flights, road: [...(young('direktDEN', 120)?.f ?? []), ...(young('direktLAX', 120)?.f ?? [])], up: { prem: young('prem', 96)?.map(clean)[0] ?? null }, bags, history, url, hit, jobs };
-const s = c.getRandomValues(new Uint8Array(16)), v = c.getRandomValues(new Uint8Array(12));
-fs.writeFileSync(FILE, JSON.stringify({ t: now, s: b64(s), v: b64(v), c: b64(await c.subtle.encrypt({ name: 'AES-GCM', iv: v }, await key(s, 'encrypt'), enc.encode(JSON.stringify(data)))) }) + '\n');
-console.log('Neuer Stand gespeichert.');
+const data = { t: now, trip, flights, road: [...(young('direktDEN', 120)?.f ?? []), ...(young('direktLAX', 120)?.f ?? [])], up: { prem: young('prem', 96)?.map(clean)[0] ?? null }, bags, history, url, hit, jobs, alt: old?.alt, used: old?.used, start: START_TOKEN || undefined };
+await save(data);
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `alarm=${hit && !old?.hit}\n`);

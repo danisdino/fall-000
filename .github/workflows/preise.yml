@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '17 5,11,18 * * *'
   workflow_dispatch:
+    inputs:
+      hin: { required: false, type: string }
+      rueck: { required: false, type: string }
+      art: { required: false, type: string }
 permissions:
   contents: write
   issues: write
@@ -21,6 +25,10 @@ jobs:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
           COCKPIT_CODE: ${{ secrets.COCKPIT_CODE }}
           REISE: ${{ secrets.REISE }}
+          START_TOKEN: ${{ secrets.START_TOKEN }}
+          W_HIN: ${{ inputs.hin }}
+          W_RUECK: ${{ inputs.rueck }}
+          W_ART: ${{ inputs.art }}
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
