@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fall 000</title>
+<meta name="claude:search" content="A hard electronics puzzle in German, played in the browser: four test-bench levels with a solder inspection, an oscilloscope, a memory timing map and a serial decoder, then a hidden ending. Blue retro terminal look. An escape-room style engineering quiz.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+<style>
+:root{color-scheme:dark;--b:#1626a6;--d:#0a1260;--k:#060b1c;--l:#8b99f5;--p:#d3daff;--y:#ffe14d;--o:#ff7a45;--n:#3a0f2e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--b);color:#fff;font:23px/1.25 VT323,'Courier New',monospace;overflow-x:clip}
+h1,h2,p{margin:0}h1{font-size:clamp(38px,6vw,58px);line-height:1;font-weight:400;text-wrap:balance}h2{font-size:28px;line-height:1.1;font-weight:400}
+button,input,select{font:inherit;min-height:48px;border-radius:0}
+button{cursor:pointer;border:2px solid var(--l);background:var(--d);color:#fff;padding:6px 16px}
+button.go{background:var(--y);border-color:var(--y);color:var(--d)}button[aria-pressed=true]{background:#fff;border-color:#fff;color:var(--b)}
+input:not([type=range]),select{width:100%;border:0;background:#fff;color:var(--d);padding:4px 12px;font-size:26px}
+input[type=range]{width:100%;accent-color:var(--o);min-height:44px;margin:0}
+:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.w{max-width:1160px;margin:auto;padding:22px max(16px,4vw) 60px}
+.top{display:flex;justify-content:space-between;gap:16px;color:var(--p);margin-bottom:22px}
+.g{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:24px;margin-top:20px;align-items:start}
+.s{display:grid;gap:14px}.r{display:flex;flex-wrap:wrap;gap:8px}.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+label{display:grid;gap:4px}.note{background:#fff;color:var(--b);padding:14px 16px}.dark{background:var(--d);padding:14px 16px}
+canvas{display:block;width:100%;background:var(--k);touch-action:pan-y}
+.big{font-size:46px;line-height:1;color:var(--y)}.msg{min-height:29px;color:var(--y)}
+@media(max-width:800px){.g{grid-template-columns:minmax(0,1fr)}body{font-size:21px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="w"><div class="top"><span id="lv">Fall 000</span><span id="tm"></span></div><main id="app"><h1>Fall 000 wird geladen</h1></main></div>
+<style>
+.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.part{background:var(--d);padding:12px 14px}.part b{font-size:36px;font-weight:400;color:var(--y);line-height:1}
+.map{display:grid;grid-template-columns:60px repeat(20,minmax(0,1fr));gap:3px;align-items:center}.c{height:34px;display:grid;grid-template-rows:1fr 1fr;border:1px solid #6577e8}.c i.ok{background:var(--y)}.c i.no{background:var(--k)}
+.out{background:var(--k);padding:12px 14px;min-height:130px;overflow-wrap:anywhere;font-size:26px}
+.end{position:fixed;inset:0;overflow:auto;background:linear-gradient(#ff6a3d,#ffc56b 70%);color:var(--n)}
+.end svg{position:fixed;left:0;bottom:0;width:100%;height:42vh}.end .kak{left:auto;right:3vw;bottom:9vh;width:auto;height:38vh}.end .sun{position:fixed;right:8vw;bottom:24vh;width:34vh;height:34vh;border-radius:50%;background:#ffe98a}
+.end .in{position:relative;max-width:900px;margin:auto;padding:7vh max(18px,5vw) 40px;display:grid;gap:22px}
+.end h1{font-size:clamp(46px,8vw,86px)}.end .note{color:var(--n)}.end button{background:var(--n);border-color:var(--n)}
+</style>
+<script>
+{
+const LOCK=[{"s":"OJp0FD47VIM6tHnM3h7EPA==","v":"mllKty2umRGVpdtB","c":"qc4gij6h8vmYfjOwSgUAJJL5TOU7zNzvSNbvNmJ8xUGgN4hfSwPMQ4LqBvcGhnESVGVsVM0jKtWjBlstgkY/WO8gkzAAE2vVwIyC4A16jDT1dN5Nbm3q4RougI6oENALjzj1f2y2wpUdBOT86WLHM72qTqiyb0GSJZ6DnuGorLAHgK+9twAhxz36lqbV36WmhnWm4Wz9qYd0kGDUSY6ZAKR9pUJpOtftuZdgXR0qKlXlYqtcYpPzWVfb6HmenmXpvEKpSs8HIGyUlt+Nl/I+ml4pczqwIgcx69JtmaJkFzNRL+m8fQbqe3iHIZhKGfTZddNCsHqABPs7gYm7Nt6nLKsAJMKdKhdor+OAA6SOAJSjfqZfdbv1B3yOAENMVp8A4eDFzM4IDweTimNFsep0yRvUWkbIbT7I7mjG7vy0Ifhk5LBKJmrd+3AaUgpfCmdtuIT6lJHXNVQrUMNSqMDMsStKzRQFeUpTfqVxIhHh9FnLBNTCVKzAMp2NTzj55WWI+kVwQ/7n+6tcX69dxoX1ouq4aTx0qQvEYXE7EvpU006Xc4HLxcAsV3BXh+S9ewbrfm7q8ssqO4wePfQ/44R8O62sIEvwvCrq3xxA6CMxqv2IrCCKhkyOjYCLHPdre25DurZFfnsp9YFbRmlB1mfcCCE3oIG1rqAgbI1kezXuZXKeFMPdkoh94JwrKbBHsNPW4w=="},{"s":"dP0GkLZIjB7UZdzMKUayFQ==","v":"lUeEqY3wW+hcP15+","c":"6tKulMbcsEKKpLdgTKr8KoifYztGWCjnyF4kep67lHu4MRny8FjBjg8c9T+/1Qe8MpeygRVPMqcB//XKLEBAioI4fnju97sup6ipuJ2xWIkE+Iq7dMgxgU9QcSJ0YAwAEXo7ZnHjIE2LMY6TG6M/ujMDE5fR/TZ4PlqLKgJFjgsuLKYyMIqAfUzt9dKafNPBd2qYk22aO2hRhzVgsaMrqz3sLzJ5p+/Zo9VGSNHpafr0XZeMaVaVRDFZn/7BW8Z5IV9zj0vcXTW/mLm5le91Oi3a9UhDkv0grcjp8toUICTPhp4sBTkMNpzT2a7tCP40B/gw0YKraTE+YRhmkUt0ydEArf7ctNiIyfcxUVV4Rv5bFcb3Pn6AltlnAi01Iw2GY/3g7FPI7GHv6/sc8P/IOjXW3sA02uDiFTYBN4DsISGa8NSuvF/4IaWFEwlTAe2Wu6p7vKyp072lv2ITT9tqWqGl/yoHcNj4iEMe6OmM2AuVjy2gbpz0MEaym+wzDaAQh2rLbx5/oKvsNQrIvslGZ01Ri1M7iiJIYmHtwEX4+oqxyHqjy3Mk"},{"s":"dzlODkGkZACFVG404rQa5w==","v":"yHo8X6FjkcUEwVv7","c":"a8SBvmnWiFxMfCibQ8sXDP4unDjs/tPqjLp/Ly9DdI5SP8Z970dEgYcb2IZwLCE4/WJH3DxSjaY6ptFAs2gjNBCsFY+FS3XY+Am9LOPJBDrBFnmwpyV4bu3zHGM79RjeebzZi91IFe0qnyBNX+rybmJSbO9oQ6/MeD1gqZWtltkRMsDPPTXpim0UbXK3KhJ3oBAQto2GGei9Ihi40ot8xDZ8YV4AaVSp2j+vwdMSkHHaSdFM3G9Xy67t2AP/Pc6X0xh0Grzu6/UrSjRWWoaNJON7NDvWhgYLqDJCKAMmLwr21euCboRfNJZ+pX5Hiz4zoilTZ9bwc+82FromOqgLJ+ISVkiLChsnwEmZD7xekVEGAXdIG1EINAha89loPQDDFEfleM+enoY4b2q3AK3P3HwQh5lnTPuq45/EMfUKH5wTya46GrFjuFeRQ5Rz/J4EE//b1rKD5R2wg5aZKilNYQ20FN+xh0y3ElWaMc2xWHlMAzeQ/dtv8W1hCtMuGeHdt9/DWfVw1NEWH5tZuxvhCK9V13VtTWKM/MSSFdzbNi/2gECadV57/d5RjkeRlQRtqtdTS//WmwpqNkkQ4l/9PrOAVZa+sg=="},{"s":"5hW5CIddrzx6ZIVSQ/mXiA==","v":"DyxhrSK0GDN1db2D","c":"K76hLlvb44LmK0A5UdKMIWaf7VnANRabJXyOHAyTi1UiL3KEIlVlyDdgrc4s+J+vb0/JC2lHxBtPkehHN4R9H0ViUnpSWX4BpUyQtUsZrpGcdFS3+nMN28Y1S2OzCYr/MiY7hz6W4APaBxsiUaRuD50NkzfvBb6hL6+VJvZE/3SiDeq9TXv07YXfsS6uzkQI90w9OFwuJi4e4TXcfN5qYnaPJhJxtwYlSgvYJ2cN707+h8CZC3O8M73SaBi9T4VMQL+cV5vKxHe+5/9I4kDvfS2rzQsw+s7UbD+fM9oron5/VGqR73T2Mlg1EoiSL6OZ0L5YdspcjLzAbL60YZkn+3S5qu7eLUQbvITsUfx+JAV1QL35dnVu/CZglilNutsQiHaLQcxyQ3w8mHgSNVPEf0fFlXrE9Um/JP/j4jexXirui0a5OSp7mbdxK9fLIunAwAzZhVNbYBu/tvReCHgOJqyyJmBLf6Iu3suKxwx7XOF7NTu8+AI1YDYcaVoqWPiSLscQFryvNb6mEMz9SVy2GxYgQrZxNGAPjbEdw++zgfImrV3sBEC4vmoioyzD4R+RNfPMDC/QXVXGRlG0xiAuDMuljZQ6WSbAHTb84YQK3aLiUukX/uSZK1kzhZDQi2g9pp79GqdqtSSkKqCN32EmN5vDFlMCd+NjS3YI1kLQagM9NhIFiy8apKFKiiWhLpdg7TBP4Lbt2fL630MrWAGkS1/5T41JduNj8BQyTzWOnbjiXT2tCLMphpQM0lB+r5I+q7dBbnOQqC0r4pqmqwtkamkMXSf8XD5GQPsoNuIY80lzGXgWm4tx/a7g2T5qb9tSGa8="}];
+const $=(s,e=document)=>e.querySelector(s),app=$('#app');
+const enc=new TextEncoder,un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const mem={get(){try{return JSON.parse(localStorage.fall000||'{}')}catch{return{}}},set(v){try{localStorage.fall000=JSON.stringify(v)}catch{}}};
+let st=Object.assign({ans:[],t0:0,pen:0,end:0},mem.get());
+const save=()=>mem.set(st);
+async function open(i,a){
+  const L=LOCK[i],k=await crypto.subtle.importKey('raw',enc.encode(a),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:un(L.s),iterations:250000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);
+  try{return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un(L.v)},key,un(L.c))))}catch{return null}
+}
+const num=s=>String(s).trim().replace(',','.');
+const mins=()=>st.t0?Math.floor(((st.end||Date.now())-st.t0)/6e4)+st.pen:0;
+const tick=()=>{$('#tm').textContent=st.t0?mins()+' min, Par 10':''};setInterval(tick,5000);
+async function solve(i,a,m,fee=0){
+  m.textContent='Prüfe …';const d=await open(i,a);
+  if(!d){st.pen+=fee;save();tick();m.textContent='Nein. Miss noch mal nach.';return}
+  st.ans[i]=a;if(i===3)st.end=Date.now();save();play(i+2,d);
+}
+function hints(list){
+  const b=document.createElement('div');b.className='s';let n=0;
+  b.innerHTML='<button>Tipp (kostet 2 Minuten)</button><div class="s"></div>';
+  $('button',b).onclick=e=>{const p=document.createElement('p');p.textContent=list[n++];$('div',b).append(p);st.pen+=2;save();tick();if(n>=list.length)e.target.remove()};return b;
+}
+function frame(i,h,intro,left,right,tips){
+  $('#lv').textContent='Prüfung '+i+' von 4';tick();
+  app.innerHTML=`<h1>${h}</h1><p style="margin-top:10px;max-width:62ch;color:var(--p)">${intro}</p><div class="g"><div class="s">${left}</div><div class="s" id="side">${right}<p class="msg" id="m" role="status"></p></div></div>`;
+  $('#side').append(hints(tips));scrollTo(0,0);
+}
+/* Oszilloskop */
+function scope(cv,sig,o){
+  const W=cv.clientWidth,H=o.h||300,q=devicePixelRatio||1;cv.width=W*q;cv.height=H*q;cv.style.height=H+'px';
+  const x=cv.getContext('2d');x.scale(q,q);x.strokeStyle='#2a3a6e';x.beginPath();
+  for(let i=1;i<10;i++){x.moveTo(W*i/10,0);x.lineTo(W*i/10,H)}for(let i=1;i<8;i++){x.moveTo(0,H*i/8);x.lineTo(W,H*i/8)}x.stroke();
+  const Y=v=>H-(v-o.lo)/(o.hi-o.lo)*H;x.strokeStyle='#ffe14d';x.lineWidth=2.5;x.beginPath();
+  for(let p=0;p<=W*2;p++){const t=o.t0+p/W/2*o.span,y=Y(sig(t));p?x.lineTo(p/2,y):x.moveTo(0,y)}x.stroke();
+  x.strokeStyle=x.fillStyle='#ff7a45';x.lineWidth=2;x.font='22px VT323,monospace';
+  o.cur.forEach((c,i)=>{x.beginPath();x.moveTo(c*W,0);x.lineTo(c*W,H);x.stroke();x.fillText('AB'[i],Math.min(c*W+5,W-14),20)});
+}
+const curs='<div class="f"><label>Cursor A<input id="ca" type="range" min="0" max="1000" value="200"></label><label>Cursor B<input id="cb" type="range" min="0" max="1000" value="600"></label></div>';
+const fmt=(v,n=2)=>v.toFixed(n).replace('.',',');
+let ro;
+const LV=[
+/* 0 Ticket */()=>{
+  $('#lv').textContent='Kein Eintrag in der Datenbank';
+  app.innerHTML=`<div class="g" style="align-items:center;margin-top:7vh"><div class="s" style="gap:22px"><h1 style="font-size:clamp(48px,8vw,84px);line-height:.92">Diesen Fall hast du nicht gebaut.</h1><p style="color:var(--p);max-width:40ch">In deiner Garage liegt ein Ticket, das niemand angelegt haben will. Vier Prüfungen. Keine Auswahlantworten. Ein Taschenrechner ist erlaubt, Randy nicht.</p><button class="go" id="s" style="justify-self:start;font-size:28px">Ticket annehmen</button></div><div class="note s" style="transform:rotate(1.5deg);padding:24px"><h2 style="font-size:40px">Fall 000</h2><p>Gemeldet von: Employee #3</p><p>Prüfling: Employee #2</p><p>Par: 10 Minuten</p><p style="background:var(--y);color:var(--d);padding:14px">„Er findet jeden Fehler auf jedem Board. Mal sehen, ob er auch findet, was ich versteckt habe.“</p></div></div>`;
+  $('#s').onclick=()=>{st.t0=Date.now();save();play(1,ONE)};
+},
+/* 1 Abnahme */d=>{
+  frame(1,'Deine Prüfung war noch nicht vorbei','Neun Verbindungen, gemessen in Millimetern. Produktklasse 3, Kriterien nach IPC-A-610. Drei fallen durch.',
+  `<div class="parts">${d.rows.map(r=>`<div class="part"><b>${r[0]}</b> ${r[1]}<br>${r[2].join('<br>')}</div>`).join('')}</div>`,
+  `<div class="note"><h2>Schloss</h2>Die Nummern der drei Ausfälle, in der Reihenfolge, in der sie auf dem Prüfplan stehen.</div><label for="a">Code<input id="a" inputmode="numeric" maxlength="3" autocomplete="off"></label><button class="go" id="ok">Öffnen</button>`,d.tips);
+  $('#ok').onclick=()=>solve(0,num($('#a').value),$('#m'));
+},
+/* 2 Kaltstart */d=>{
+  const P=1e6/150e3,TB=1.7e6,TAU=60,N=['VIN','SW','5V','3V3','nRESET','I_L','I_LAST'],amp=n=>n[0]==='I';
+  const DIV=[.01,.02,.05,.1,.2,.5,1,2,5],TD=[1,2,5,10,20,50,100,200,500,1e3,1e4,1e5,5e5];
+  const vt=v=>v<1?Math.round(v*1e3)+' m':v+' ',tt=t=>t<1e3?t+' µs':t<1e6?t/1e3+' ms':t/1e6+' s';
+  const opt=(a,s,f=x=>x)=>a.map((x,i)=>`<option value="${i}"${x===s?' selected':''}>${f(x)}</option>`).join('');
+  const chan=(c,n,v,k)=>`<div class="dark"><p style="color:${c===1?'var(--y)':'#7fe0ff'}">CH${c}</p><div class="f"><label for="n${c}">Messpunkt<select id="n${c}">${opt(N,n)}</select></label><label for="v${c}">pro Teilung<select id="v${c}">${opt(DIV,v,x=>vt(x)+'V / A')}</select></label><label for="k${c}">Kopplung<select id="k${c}"><option${k?'':' selected'}>DC</option><option${k?' selected':''}>AC</option></select></label></div></div>`;
+  frame(2,'Das Board stirbt nur, wenn es kalt ist','„Morgens in der Garage startet das Funkmodul ständig neu. Mittags läuft alles. Multimeter sagt 5,00 V und 3,30 V.“ Ein Bauteil auf dem Board ist nicht das, was in der Stückliste steht.',
+  `<canvas id="cv" role="img" aria-label="Oszilloskop mit zwei Kanälen"></canvas><div class="r" id="auto" style="color:var(--p);gap:4px 22px"></div>
+  <div class="f"><button class="go" id="run">Aufnehmen</button><label for="td">Zeit pro Teilung<select id="td">${opt(TD,500,tt)}</select></label></div>
+  ${chan(1,'5V',1,0)}${chan(2,'3V3',1,0)}
+  <div class="dark"><p>Trigger</p><div class="f" style="grid-template-columns:repeat(auto-fit,minmax(142px,1fr))"><label for="tm1">Modus<select id="tm1"><option>Auto</option><option>Normal</option></select></label><label for="ts">Quelle<select id="ts"><option>CH1</option><option>CH2</option></select></label><label for="te">Flanke<select id="te"><option>steigend</option><option>fallend</option></select></label><label for="tl">Schwelle<input id="tl" inputmode="decimal" value="2,5" autocomplete="off"></label></div></div>
+  <div class="f"><label>Zeit A<input id="ca" type="range" min="0" max="1000" value="200"></label><label>Zeit B<input id="cb" type="range" min="0" max="1000" value="600"></label></div>
+  <div class="f"><label>Pegel 1<input id="ya" type="range" min="0" max="1000" value="650"></label><label>Pegel 2<input id="yb" type="range" min="0" max="1000" value="350"></label></div>`,
+  `<div class="dark"><p>Cursor</p><p class="big" id="dt"></p><p class="big" id="dy"></p><p id="tr"></p></div>
+  <div class="f"><label for="vi">Netzteil<select id="vi"><option value="9">9 V</option><option value="16" selected>16 V</option><option value="24">24 V</option></select></label><label for="te2">Temperatur<select id="te2"><option value="10">10 °C</option><option value="25" selected>25 °C</option><option value="60">60 °C</option></select></label></div>
+  <div class="note"><h2>Schaltplan</h2>VIN → U2 → SW → L1 → 5V<br>5V → U3 → 3V3 → U5 → nRESET<br>5V → U6<br>D3 von GND nach SW<br>C5 an VIN, C7 an 5V, C9 an 3V3<br>Stromzangen: I_L in L1, I_LAST in U6</div>
+  <div class="note"><h2>Stückliste</h2>U2 Buck 5,0 V, 150 kHz<br>L1 33 µH, D3 Schottky<br>C5 220 µF, C7 220 µF, C9 10 µF<br>U3 LDO 3,3 V, Dropout 1,25 V<br>U5 Reset unter 3,08 V, hält 200 ms<br>U6 Funkmodul, sendet ab und zu mit +1,5 A</div>
+  <div class="f"><label for="a">Schuldiges Bauteil<input id="a" maxlength="3" autocomplete="off"></label><label for="b">Kennwert bei 10 °C, nächster E12-Wert, zwei Ziffern<input id="b" inputmode="decimal" autocomplete="off"></label></div><button class="go" id="ok">Bauteil tauschen</button><p>Ein falscher Tausch kostet eine Minute.</p>`,d.tips);
+  const E=()=>d.E[$('#te2').value],V=()=>+$('#vi').value;
+  const tri=(t,D)=>{const p=((t%P)+P)%P/P;return p<D?p/D-.5:.5-(p-D)/(1-D)};
+  const spk=(t,D)=>{const p=((t%P)+P)%P,q=p<D*P?p:p-D*P;return Math.exp(-q*7)*Math.cos(q*44)*(p<D*P?1:-.7)};
+  const since=t=>((t%TB)+TB)%TB;
+  const env=(n,t)=>{const s=since(t),on=s<4000,x=on?s:s-4000,a=on||x<900?Math.exp(-x/TAU)*(on?1:-1):0;
+    const v5=5-1.5*E()*a-.1*(x/TAU)*a;
+    if(n==='5V')return v5;if(n==='3V3')return Math.min(3.3,v5-1.25);if(n==='nRESET')return 5-1.5*E()-1.25<3.08&&s>4&&s<2e5?0:3.3;
+    if(n==='I_LAST')return on?2:.5;if(n==='I_L')return(on?2:.5)-1.5*a;return V()};
+  const sig=(n,t)=>{const D=5/V(),dI=(V()-5)*D*P/33;
+    if(n==='SW')return(((t%P)+P)%P<D*P?V():-.45)+1.6*spk(t,D);
+    if(n==='VIN')return V()-.05*tri(t,D)+.09*spk(t,D);
+    if(n==='I_L')return env(n,t)+dI*tri(t,D);
+    if(n==='5V')return env(n,t)+E()*dI*tri(t,D)+.21*spk(t,D);
+    return env(n,t)+(n==='3V3'?.012*spk(t,D):0)};
+  let shot=null;
+  const cfg=c=>({n:N[$('#n'+c).value],v:DIV[$('#v'+c).value],ac:$('#k'+c).value==='AC'});
+  const find=(n,t0,max,lv,up)=>{const fast=n==='SW'||n==='I_L'||n==='VIN',f=fast?t=>sig(n,t):t=>env(n,t),h=fast?.02:4,m=fast?Math.min(max,P*3):max;let a=f(t0);for(let t=t0+h;t<t0+m;t+=h){const b=f(t);if(up?a<lv&&b>=lv:a>lv&&b<=lv)return t;a=b}return null};
+  const take=()=>{const c=[cfg(1),cfg(2)],span=TD[$('#td').value]*10,nor=$('#tm1').value==='Normal',t0=TB*(3+Math.random()*5),src=c[$('#ts').value==='CH1'?0:1].n;
+    const hit=find(src,t0,nor?2*TB:2e4,+num($('#tl').value),$('#te').value==='steigend');
+    if(hit===null&&nor){$('#tr').textContent='Warte auf Trigger. Kein Ereignis gefunden.';return}
+    $('#tr').textContent=hit===null?'Kein Trigger, freilaufend.':'Getriggert.';const s=(hit??t0)-(hit===null?0:span*.2);
+    shot={c,span,d:c.map(q=>{const M=2400,lo=[],hi=[];let sum=0,mn=1/0,mx=-1/0;
+      for(let i=0;i<M;i++){const w=span/M,k=w>.05?6:1;let l=1/0,h=-1/0,z=0;for(let j=0;j<k;j++){const y=sig(q.n,s+w*(i+(k>1?Math.random():0)));l=Math.min(l,y);h=Math.max(h,y);z+=y/k}lo.push(l);hi.push(h);sum+=z/M;mn=Math.min(mn,l);mx=Math.max(mx,h)}
+      return{lo,hi,mean:sum,pp:mx-mn}})};draw()};
+  const draw=()=>{const cv=$('#cv'),W=cv.clientWidth,H=340,q=devicePixelRatio||1;cv.width=W*q;cv.height=H*q;cv.style.height=H+'px';const x=cv.getContext('2d');x.scale(q,q);
+    x.strokeStyle='#2a3a6e';x.beginPath();for(let i=1;i<10;i++){x.moveTo(W*i/10,0);x.lineTo(W*i/10,H)}for(let i=1;i<8;i++){x.moveTo(0,H*i/8);x.lineTo(W,H*i/8)}x.stroke();
+    if(shot)shot.d.forEach((e,j)=>{const c=shot.c[j],z=c.ac?H/2:H*7/8,Y=v=>z-(v-(c.ac?e.mean:0))/c.v*H/8;x.strokeStyle=j?'#7fe0ff':'#ffe14d';x.lineWidth=2;x.lineJoin='round';x.beginPath();e.lo.forEach((l,i)=>{const X=i/e.lo.length*W;x.lineTo(X,Y(l));x.lineTo(X,Y(e.hi[i]))});x.stroke()});
+    const g=['ca','cb','ya','yb'].map(i=>$('#'+i).value/1e3);x.strokeStyle=x.fillStyle='#ff7a45';x.lineWidth=1.5;x.font='22px VT323,monospace';
+    [0,1].forEach(i=>{x.beginPath();x.moveTo(g[i]*W,0);x.lineTo(g[i]*W,H);x.moveTo(0,H*(1-g[2+i]));x.lineTo(W,H*(1-g[2+i]));x.stroke();x.fillText('AB'[i],Math.min(g[i]*W+5,W-14),20);x.fillText('12'[i],4,Math.max(18,H*(1-g[2+i])-5))});
+    if(!shot)return;const dt=Math.abs(g[1]-g[0])*shot.span,c=shot.c[0],dy=Math.abs(g[3]-g[2])*8*c.v,u=amp(c.n)?'A':'V';
+    $('#dt').textContent=dt<1e3?fmt(dt)+' µs':fmt(dt/1e3)+' ms';$('#dy').textContent=(dy<1?fmt(dy*1e3,0)+' m':fmt(dy)+' ')+u+' (CH1)';
+    $('#auto').innerHTML=shot.d.map((e,j)=>{const u=amp(shot.c[j].n)?'A':'V';return`<span>CH${j+1} ${shot.c[j].n}: Mittel ${fmt(e.mean)} ${u}, Vpp automatisch ${fmt(e.pp)} ${u}</span>`}).join('')};
+  $('#run').onclick=take;['ca','cb','ya','yb'].forEach(i=>$('#'+i).oninput=draw);['td','n1','n2','v1','v2','k1','k2','tm1','ts','te','vi','te2'].forEach(i=>$('#'+i).onchange=take);$('#tl').onchange=take;
+  ro=new ResizeObserver(draw);ro.observe($('#cv').parentNode);take();
+  const e12=s=>{let v=parseFloat(num(s));if(!(v>0))return'0';while(v<10)v*=10;while(v>=100)v/=10;let r=10,b=9;for(const e of[10,12,15,18,22,27,33,39,47,56,68,82,100]){const q=Math.abs(Math.log(v/e));if(q<b){b=q;r=e}}return r===100?10:r};
+  $('#ok').onclick=()=>solve(1,$('#a').value.trim().toUpperCase()+'-'+e12($('#b').value),$('#m'),1);
+},
+/* 3 Speicher */d=>{
+  let left=d.n;const seen={},tap=78.125;
+  frame(3,'Der Speicher sagt die Wahrheit. Nur nicht überall.','Zwei Byte-Lanes, zwei Leitungslängen, ein gemeinsamer Tap. Finde die höchste Datenrate, bei der beide Lanes auf jeder Seite noch mindestens 3 fehlerfreie Taps Reserve haben.',
+  `<div class="map" id="map"></div><p style="color:var(--p)">Zeilen in MT/s, Spalten Tap 0 bis 19. Oben Lane 0, unten Lane 1. Gelb heißt fehlerfrei.</p>`,
+  `<div class="dark"><p>Messungen übrig</p><p class="big" id="n"></p><p id="res">Noch nichts gemessen.</p></div><div class="note"><h2>Laborbuch</h2>1 Tap = 78,125 ps. Lesefenster je Lane = Bitzeit minus 300 ps. Die frühe Flanke wandert nicht mit der Datenrate.</div><div class="f"><label for="a">Datenrate<select id="a">${d.R.map(r=>`<option>${r}</option>`).join('')}</select></label><label for="b">Tap<input id="b" type="number" min="0" max="19" value="0"></label></div><div class="r"><button id="me">Messen</button><button class="go" id="ok">Festlegen</button></div><p>Passen mehrere Taps, nimm den kleinsten.</p>`,d.tips);
+  const err=(r,t,L)=>{const x=t*tap,a=L,b=L+1e6/r-300;if(x>=a&&x<=b)return 0;const m=x<a?a-x:x-b;return Math.min(131072,Math.round(40+m*m*9+m*31))};
+  const draw=()=>{$('#n').textContent=left;$('#map').innerHTML=d.R.map(r=>`<span>${r}</span>`+Array.from({length:20},(_,t)=>{const s=seen[r+'-'+t];return`<span class="c">${s?s.map(e=>`<i class="${e?'no':'ok'}"></i>`).join(''):''}</span>`}).join('')).join('')};
+  $('#me').onclick=()=>{const r=+$('#a').value,t=Math.round(+$('#b').value),k=r+'-'+t;if(!(t>=0&&t<20))return;
+    if(!seen[k]){if(!left){left=6;st.pen+=2;save();tick();$('#res').textContent='Budget leer. 6 neue Messungen kosten 2 Minuten.';return draw()}left--;seen[k]=d.L.map(L=>err(r,t,L))}
+    $('#res').textContent=`${r} MT/s, Tap ${t}: Lane 0 ${seen[k][0]} Fehler, Lane 1 ${seen[k][1]} Fehler`;draw()};
+  $('#ok').onclick=()=>solve(2,$('#a').value+'-'+Math.round(+$('#b').value),$('#m'));draw();
+},
+/* 4 Funkspruch */d=>{
+  let span=1000;const T=1e6/d.baud,bits=[];
+  for(const c of d.msg){const n=c.charCodeAt(0),b=Array.from({length:7},(_,i)=>n>>(6-i)&1);bits.push(0,...b,b.reduce((a,v)=>a^v,0),1)}
+  const t1=400,len=bits.length*T+t1*2,lev=t=>{const i=Math.floor((t-t1)/T);return i<0||i>=bits.length?1:bits[i]},wire=t=>lev(t)?0:3.3;
+  frame(4,'Das Board will dir was sagen','Eine serielle Leitung, kein Datenblatt, keine Einstellungen. Miss die Bitzeit und bring den Decoder dazu, Deutsch zu sprechen.',
+  `<canvas id="cv" role="img" aria-label="Serielles Signal"></canvas><div class="r" id="tb">${[20,50,100,200].map(n=>`<button data-n="${n*10}">${n} µs/div</button>`).join('')}</div><label>Position<input id="po" type="range" min="0" max="1000" value="0"></label>${curs}<div class="out" id="out" aria-live="polite"></div>`,
+  `<div class="dark"><p>Δt zwischen A und B</p><p class="big"><span id="dt"></span> µs</p></div><div class="f"><label for="a">Baud<input id="a" inputmode="numeric" value="9600" autocomplete="off"></label><label for="b">Datenbits<select id="b"><option>8</option><option>7</option></select></label><label for="c">Parität<select id="c"><option value="n">keine</option><option value="o">ungerade</option><option value="e">gerade</option></select></label><label for="e">Pegel<select id="e"><option value="0">normal</option><option value="1">invertiert</option></select></label><label for="f">Zuerst<select id="f"><option value="l">LSB</option><option value="m">MSB</option></select></label></div><p id="er"></p><button class="go" id="ok">Nachricht bestätigen</button>`,d.tips);
+  let text='';
+  const dec=()=>{const bd=+num($('#a').value);text='';let bad=0;if(!(bd>=300&&bd<=2e6)){$('#out').textContent='';return}
+    const b=1e6/bd,N=+$('#b').value,P=$('#c').value,inv=$('#e').value==='1',ms=$('#f').value==='m',L=t=>(wire(t)>1.6?1:0)^(inv?1:0),q=Math.min(b/16,4);
+    let t=0,g=0,show='';while(t<len&&g++<400){while(t<len&&!L(t))t+=q;while(t<len&&L(t))t+=q;if(t>=len)break;
+      const B=[];for(let i=0;i<N;i++)B.push(L(t+b*(1.5+i)));let v=0;B.forEach((x,i)=>v|=x<<(ms?N-1-i:i));let u=1.5+N,e=0;
+      if(P!=='n'){const p=B.reduce((a,x)=>a^x,0)^(P==='o'?1:0);if(L(t+b*u)!==p)e=1;u++}if(!L(t+b*u))e=1;bad+=e;const c=v>31&&v<127?String.fromCharCode(v):'·';text+=c;show+=e?'□':c;t+=b*u}
+    $('#out').textContent=show;$('#er').textContent=bad?bad+' Rahmen- oder Paritätsfehler':'Keine Rahmenfehler. Ergibt es auch Sinn?'};
+  const draw=()=>{const a=$('#ca').value/1e3,b=$('#cb').value/1e3;scope($('#cv'),wire,{h:240,t0:$('#po').value/1e3*(len-span),span,lo:-.8,hi:4.2,cur:[a,b]});$('#dt').textContent=fmt(Math.abs(b-a)*span,1);document.querySelectorAll('#tb button').forEach(e=>e.setAttribute('aria-pressed',+e.dataset.n===span))};
+  $('#tb').onclick=e=>{if(e.target.dataset.n){span=+e.target.dataset.n;draw()}};['#ca','#cb','#po'].forEach(s=>$(s).oninput=draw);['#a','#b','#c','#e','#f'].forEach(s=>$(s).oninput=dec);
+  ro=new ResizeObserver(draw);ro.observe($('#cv').parentNode);dec();$('#ok').onclick=()=>solve(3,text.trim(),$('#m'));
+},
+/* 5 Ende */d=>{
+  app.innerHTML=`<div class="end"><div class="sun"></div><svg viewBox="0 110 390 190" preserveAspectRatio="none" aria-hidden="true"><path d="M0 170L40 150H110L128 120H190L206 162L260 174L290 140H352L390 166V300H0Z" fill="#d94b3d"/><path d="M0 210C80 180 150 220 230 200S350 188 390 206V300H0Z" fill="#8a2445"/><path d="M0 264C100 236 260 274 390 246V300H0Z" fill="#3a0f2e"/></svg><svg class="kak" viewBox="284 120 76 160" aria-hidden="true"><path d="M322 290V130M322 212H294V176M322 194H350V156" fill="none" stroke="#3a0f2e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="in"><p>${d.msg}</p><h1>${d.head}</h1><div class="note s"><p>Fall gelöst in ${mins()} Minuten, Strafminuten inklusive.</p><h2>${d.cock}</h2><p style="font-size:clamp(46px,9vw,76px);line-height:1">${d.code}</p><p>${d.cockText}</p><p><a href="cockpit/index.html" style="display:inline-block;background:var(--n);color:#ffe9c4;padding:12px 22px;text-decoration:none;font-size:28px">Zur Tür</a></p></div>
+  <details class="note"><summary style="cursor:pointer;font-size:28px">Zusatzfall: Gyro #8</summary><div class="s" style="margin-top:12px"><p>${d.gy}</p>${d.G.map((g,i)=>`<div class="f"><p>Ort ${i+1}<br>oben ${g[0]} °/h, unten ${g[1]} °/h</p><label for="g${i}">Breitengrad<input id="g${i}" inputmode="decimal" autocomplete="off" style="background:#ffe9c4"></label></div>`).join('')}<button id="gk">Route prüfen</button><p id="gm" role="status"></p></div></details>
+  <button id="re" style="justify-self:start">Von vorn spielen</button></div></div>`;
+  $('#gk').onclick=()=>{$('#gm').textContent=d.lat.every((l,i)=>Math.abs(num($('#g'+i).value)-l)<.8)?d.win:'Noch nicht. Denk an den Offset.'};
+  $('#re').onclick=()=>{st={ans:[],t0:0,pen:0,end:0};save();play(0)};
+}];
+const ONE={"rows":[["8","Chip 0603",["Bauteilbreite 0,80, Pad 0,90","Seitenüberhang 0,15"]],["1","Chip 0402",["Bauteilbreite 0,50, Pad 0,60","Seitenüberhang 0,17"]],["6","Bedrahtet",["Leiterplatte 1,60 dick","Lot in der Hülse 1,36 hoch"]],["4","Chip 0805",["Bauteilbreite 1,25, Pad 1,30","Lötbreite am Ende 0,80"]],["2","Gull Wing",["Beinchenbreite 0,42","Seitenüberhang 0,08"]],["7","BGA, Röntgenbild",["Kugel Ø 0,50","Pore Ø 0,22"]],["3","Bedrahtet",["Leiterplatte 2,40 dick","Lot in der Hülse 1,50 hoch"]],["9","Chip 1206",["Bauteilbreite 1,60, Pad 1,50","Seitenüberhang 0,30"]],["5","Chip 0603",["Bauteilbreite 0,80, Pad 0,90","Lötbreite am Ende 0,66"]]],"tips":["Klasse 2 lässt mehr durch als Klasse 3. Rechne jedes Maß in Prozent um.","Überhang höchstens 25 %, Lötbreite mindestens 75 %, Hülsenfüllung mindestens 75 %. Poren zählen als Fläche, nicht als Durchmesser.","Die drei Zahlen sagen dir auch etwas ohne Elektronik. Zähl mal die Buchstaben von „I love you“."]};
+function play(i,d){ro?.disconnect();LV[i](d)}
+(async()=>{
+  if(!st.t0)return play(0);let d=ONE,i=0;
+  while(i<4&&st.ans[i]){const n=await open(i,st.ans[i]);if(!n)break;d=n;i++}
+  play(i+1,d);
+})();
+}
+</script>
+</body>
+</html>
