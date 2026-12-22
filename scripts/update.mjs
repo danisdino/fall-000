@@ -36,7 +36,8 @@ async function koffer(f, p, ok) {
   if (!opt.length) return null;
   const frei = opt.filter((o) => o.bags.some((b) => /checked bag.*free|free checked bag/i.test(b)));
   console.log('Tarife:', opt.length, 'mit Koffer:', frei.length);
-  return { no: f.no, base: opt[0], mit: frei.find((o) => o.line) ?? frei[0] ?? null, back: row(pick) };
+  const fee = Math.max(0, ...opt.filter((o) => o.line).flatMap((o) => o.bags).map((b) => +(/^1st checked bag: (\d+)/.exec(b)?.[1] ?? 0)));
+  return { no: f.no, fee, base: opt[0], mit: frei.find((o) => o.line) ?? frei[0] ?? null, back: row(pick) };
 }
 const nonstop = async (to) => { const p = { arrival_id: to, stops: '1' }, j = await search({ ...p, deep_search: 'true' }); if (!j) return null; const f = best(list(j).map((o) => ({ ...row(o), to, token: o.departure_token })), 3); if (!f.length) return null; return { f: f.map(clean), bag: f[0].token ? await koffer(f[0], p, (o) => !o.layovers?.length) : null }; };
 const JOBS = {
