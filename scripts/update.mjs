@@ -154,6 +154,6 @@ const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 200)?.bag ??
 const hit = extra != null && Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + extra <= trip.alarm;
 const history = [...(old?.history ?? []), [now, flights[0].price]].slice(-400);
 merk([...flights, ...Object.values(alt).flatMap((a) => [...a.f, ...(a.back ? [a.back] : [])]), ...Object.values(bags).map((b) => b?.back), ...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])]);
-const data = { typen, rest, t: now, trip, flights, road: [...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])], up: { prem: young('prem', 200)?.map(clean)[0] ?? null }, bags, us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, wunsch: old?.wunsch, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
+const data = { typen, rest, pause: old?.pause, t: now, trip, flights, road: [...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])], up: { prem: young('prem', 200)?.map(clean)[0] ?? null }, bags, us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, wunsch: old?.wunsch, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
 await save(data);
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `alarm=${hit && !old?.hit}\n`);
