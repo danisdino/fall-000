@@ -133,11 +133,21 @@ function platschTon(){navigator.vibrate?.([1,400,130,60,40]);if(!ton)return;cons
  const ton1=(z,f1,f2,v,l)=>{const o=A.createOscillator();o.frequency.setValueAtTime(f1,z);o.frequency.exponentialRampToValueAtTime(f2,z+l*.8);o.connect(G(v,z,l));o.start(z);o.stop(z+l+.05)};
  ton1(t,210,55,.6,.26);[[.2,420],[.33,610],[.52,500],[.86,720],[1.3,560]].forEach(([z,f],i)=>ton1(t+z,f,f*2.1,.13-.018*i,.075))}
 function platschAus(){PL++;plE?.remove();plE=null;$('app').classList.remove('pl');$('bz').style.visibility=''}
-function platsch(){platschAus();platschTon();const bz=$('bz');if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- const W=innerWidth,H=innerHeight,S=Math.min(2,Math.max(1,Math.min(W/390,H/520))),w=W/S,h=H/S,q=Math.min(2,devicePixelRatio||1),e=document.createElement('div'),C=document.createElement('canvas'),T=document.createElement('b');
- C.width=W*q;C.height=H*q;const X=C.getContext('webgl2',{premultipliedAlpha:true});if(!X)return;
- const P=X.createProgram();for(const[k,z]of[[X.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(p,0,1);}'],[X.FRAGMENT_SHADER,PF]]){const x=X.createShader(k);X.shaderSource(x,z);X.compileShader(x);X.attachShader(P,x)}X.linkProgram(P);if(!X.getProgramParameter(P,X.LINK_STATUS))return;
+function platsch(){platschAus();const a=document.activeElement,id=PL;$('bz').style.visibility='hidden';if(a?.type==='date'&&matchMedia('(any-pointer:coarse)').matches){a.blur();setTimeout(()=>id===PL&&platschLos(),650)}else platschLos()}
+function flach(C,W,H,q,S){const X=C.getContext('2d'),M=document.createElement('canvas');M.width=C.width;M.height=C.height;const Y=M.getContext('2d');
+ const form=(c,pa,pb,n,dx,dy,dr)=>{c.setTransform(S*q,0,0,S*q,dx*S*q,dy*S*q);c.beginPath();for(let i=0;i<n;i++){const[x,y,x2,y2]=pa.subarray(i*4,i*4+4),r=Math.max(0,pb[i*2]+dr),r2=Math.max(0,pb[i*2+1]+dr),w=Math.atan2(y2-y,x2-x),l=Math.hypot(x2-x,y2-y),b=l>Math.abs(r-r2)?Math.acos((r-r2)/l):0;
+  if(!b){const g=r>r2;c.moveTo((g?x:x2)+Math.max(r,r2),g?y:y2);c.arc(g?x:x2,g?y:y2,Math.max(r,r2),0,6.2832);continue}
+  c.moveTo(x+r*Math.cos(w+b),y+r*Math.sin(w+b));c.arc(x,y,r,w+b,w-b+6.2832);c.arc(x2,y2,r2,w-b,w+b);c.closePath()}c.fill()};
+ return(pa,pb,n)=>{X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,C.width,C.height);X.fillStyle='#8a0a20';form(X,pa,pb,n,0,0,1);X.fillStyle='#b80f2e';form(X,pa,pb,n,-.6,-1,-1);
+  Y.globalCompositeOperation='source-over';Y.setTransform(1,0,0,1,0,0);Y.clearRect(0,0,M.width,M.height);Y.fillStyle='#ffb3bd';form(Y,pa,pb,n,0,0,-4);Y.globalCompositeOperation='destination-out';form(Y,pa,pb,n,1.6,2.4,-4);X.setTransform(1,0,0,1,0,0);X.globalAlpha=.75;X.drawImage(M,0,0);X.globalAlpha=1}}
+function glanz(C,q,S){const X=C.getContext('webgl2',{premultipliedAlpha:true});if(!X)return null;
+ const P=X.createProgram();for(const[k,z]of[[X.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(p,0,1);}'],[X.FRAGMENT_SHADER,PF]]){const x=X.createShader(k);X.shaderSource(x,z);X.compileShader(x);X.attachShader(P,x)}X.linkProgram(P);if(!X.getProgramParameter(P,X.LINK_STATUS))return null;
  X.useProgram(P);X.viewport(0,0,C.width,C.height);const U=k=>X.getUniformLocation(P,k),ua=U('a'),ub=U('b'),un=U('n');X.uniform2f(U('g'),C.width,C.height);X.uniform1f(U('s'),S*q);
+ return(pa,pb,n)=>{X.uniform4fv(ua,pa);X.uniform2fv(ub,pb);X.uniform1i(un,n);X.clearColor(0,0,0,0);X.clear(X.COLOR_BUFFER_BIT);X.drawArrays(X.TRIANGLES,0,3)}}
+function platschLos(){platschTon();const bz=$('bz');
+ const W=innerWidth,H=innerHeight,S=Math.min(2,Math.max(1,Math.min(W/390,H/520))),w=W/S,h=H/S,q=Math.min(2,devicePixelRatio||1),e=document.createElement('div'),neu=()=>{const c=document.createElement('canvas');c.width=W*q;c.height=H*q;return c},T=document.createElement('b');
+ let C=neu(),mal=null,X=null,ok=0;
+ try{mal=glanz(C,q,S);X=mal&&C.getContext('webgl2')}catch{}if(!mal){C=neu();mal=flach(C,W,H,q,S)}
  e.className='plz';e.setAttribute('aria-hidden','true');T.textContent='Bzzzt! Flugverbot!';e.append(C,T);document.body.append(e);plE=e;bz.style.visibility='hidden';
  let sd=7;const r=()=>(sd=sd*16807%2147483647)/2147483647,cx=w/2,cy=Math.min(212,h*.3),lk=h/800,F=.42,RX=132,RY=70;
  const arm=[...Array(17)].map((_,i)=>({a:i/17*6.283+r()*.25,l:.78+r()*.5,w:12+r()*17})),sat=[...Array(20)].map(()=>({a:r()*6.283,l:1.35+r()*.75,w:2.5+r()*7})),dr=[[-128,7,.3,330],[-92,11,.12,520],[-52,8,.5,250],[-16,13,.05,640],[24,7,.62,300],[62,12,.2,560],[100,9,.38,410],[134,6,.7,210]];
@@ -154,10 +164,12 @@ function platsch(){platschAus();platschTon();const bz=$('bz');if(matchMedia('(pr
    T.style.opacity=u<3.35?1:0;T.style.transform=`translate(-50%,-50%) translate(${cx*S}px,${(cy+ab)*S}px) scale(${Math.max(.01,Math.min(1.12,el((u-.06)*2.2)))*S*.86}) rotate(-3deg)`;
    if(u>3.5&&!weg0){weg0=1;bz.style.visibility=''}
    if(cy+ab-RY*3>h||u>7){platschAus();return}}
-  X.uniform4fv(ua,pa);X.uniform2fv(ub,pb);X.uniform1i(un,n);X.clearColor(0,0,0,0);X.clear(X.COLOR_BUFFER_BIT);X.drawArrays(X.TRIANGLES,0,3);requestAnimationFrame(bild)};bild()}
+  mal(pa,pb,n);
+  if(X&&!ok&&t>F*.6){ok=1;const z=new Uint8Array(4),m=t<F?(-70+(cy+70)*(t/F)**2+10):cy;X.readPixels(cx*S*q|0,C.height-(m*S*q|0),1,1,X.RGBA,X.UNSIGNED_BYTE,z);if(!z[3]||X.isContextLost()){X=null;const c=neu();C.replaceWith(c);C=c;mal=flach(C,W,H,q,S);mal(pa,pb,n)}}
+  requestAnimationFrame(bild)};bild()}
 
 function buzzer(){const w=cur(),S=okD(w)?sperre(w.out,w.back):null,e=$('bz'),key=S?w.out+w.back:'';e.hidden=!S;if(S){const F=frei(w.out,w.back,S.k),neu=F&&(S.k==='Hinflug'?F.out:F.back);e.innerHTML=`<p><b>Bzzzt! Flugverbot!</b>${S.k} am ${kurz(S.d)}${S.n?': gelandet wird erst am nächsten Tag, das ist':' ist'} Tag ${S.t} ${esc(D.pause.name)}. An Tag ${D.pause.von} bis ${D.pause.bis} wird nicht geflogen.</p>${F?`<button ${g(F.out,F.back)}>${S.k} am ${kurz(neu)}</button>`:''}`;
-  if(key!==bzk){platsch();e.classList.remove('an');if(!plE){void e.offsetWidth;e.classList.add('an')}requestAnimationFrame(()=>e.scrollIntoView({block:'nearest',behavior:'smooth'}))}}else platschAus();bzk=key;return S}
+  if(key!==bzk){platsch();e.classList.remove('an');requestAnimationFrame(()=>e.scrollIntoView({block:'nearest',behavior:'smooth'}))}}else platschAus();bzk=key;return S}
 const bestF=()=>low(days().filter(d=>!sperre(d.out,d.back)).map(d=>d.den)),isStd=(o,b)=>o===D.trip.out&&b===D.trip.back;
 function top1(){const B=bestF();W=B?{out:B.day.out,back:B.day.back}:{out:D.trip.out,back:D.trip.back};stay=diff(W.out,W.back);mode='phx';sel=0;want=B?.no||null;err=''}
 // Alles, was zu einem Datumspaar bekannt ist
@@ -235,7 +247,7 @@ $('d1').onchange=()=>{const o=$('d1').value;o?set(o,plus(o,stay)):draw()};$('d2'
 $('ex').onchange=e=>{const i=e.target.dataset.x;if(!i)return;let k=XK().filter(x=>x!==i);if(e.target.checked)k=[...k.filter(x=>!(AUS[i]||[]).includes(x)),i];ls.s('x',JSON.stringify(k));draw();document.querySelector(`[data-x="${i}"]`)?.focus({preventScroll:true})};
 $('al').value=ls.g('al')||1700;$('al').oninput=()=>{ls.s('al',$('al').value);chart();alarm()};$('ur').oninput=usa;
 $('re').onclick=async()=>{$('re').textContent='Lade …';try{D=await open(ls.g('code')||v)||D}catch{}$('re').textContent='Neu laden';draw()};
-$('lo').onclick=()=>{platschAus();bzk='';ls.s('code');v='';dig();$('map').className='map zu';$('lock').hidden=false;$('sum').hidden=$('app').hidden=true;$('lh').textContent='Hier geht’s nur mit Prüfung weiter';$('lt').textContent='Den Code bekommst du am Ende von Fall 000.';$('lm').textContent='Neun Ziffern, drei Gruppen';scrollTo(0,0)};
+$('bz').onclick=e=>{if(!e.target.closest('button'))platsch()};$('lo').onclick=()=>{platschAus();bzk='';ls.s('code');v='';dig();$('map').className='map zu';$('lock').hidden=false;$('sum').hidden=$('app').hidden=true;$('lh').textContent='Hier geht’s nur mit Prüfung weiter';$('lt').textContent='Den Code bekommst du am Ende von Fall 000.';$('lm').textContent='Neun Ziffern, drei Gruppen';scrollTo(0,0)};
 new ResizeObserver(()=>D&&chart()).observe($('ch'));dig();
 if(ls.g('code'))go(ls.g('code'),false);
 }
