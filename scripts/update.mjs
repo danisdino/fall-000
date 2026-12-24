@@ -48,6 +48,8 @@ async function koffer(f, p, ok) {
   return { no: f.no, fee, base: opt[0], mit: frei.find((o) => o.line) ?? frei[0] ?? null, back: row(pick) };
 }
 const nonstop = async (to) => { const p = { arrival_id: to, stops: '1' }, j = await search({ ...p, deep_search: 'true' }); if (!j) return null; const f = best(list(j).map((o) => ({ ...row(o), to, token: o.departure_token })), 3); if (!f.length) return null; return { f: f.map(clean), bag: f[0].token ? await koffer(f[0], p, (o) => !o.layovers?.length) : null }; };
+const VEGAS = { stops: '2', deep_search: 'true', exclude_conns: NO };
+const vegas = (j) => best(list(j).filter((o) => !o.layovers?.length || ((viaOk(o) || viaEwr(o)) && o.layovers[0].duration >= 120 && o.layovers[0].duration <= 420)).map((o) => ({ ...row(o), to: 'LAS', token: o.departure_token })), 3);
 const JOBS = {
   main: () => ziel({ layover_duration: '120,420' }),
   kurz: () => ziel({}),
@@ -55,6 +57,11 @@ const JOBS = {
   ewr: () => ziel({ layover_duration: '120,420', include_airlines: 'STAR_ALLIANCE', exclude_conns: NO + ',DEN,LAX,YYZ,YUL,YVR,IAH,FRA,ZRH,VIE' }),
   direktDEN: () => nonstop('DEN'),
   direktLAX: () => nonstop('LAX'),
+  // Las Vegas mit höchstens einem Umstieg, danach mit dem Auto.
+  vegas: async () => {
+    const p = { arrival_id: 'LAS' }, f = vegas(await search({ ...p, ...VEGAS }));
+    return f.length ? { f: f.map(clean), bag: f[0].token ? await koffer(f[0], p, (o) => !o.layovers?.length || (viaOk(o) && o.layovers[0].duration >= 75)) : null } : null;
+  },
   prem: () => ziel({ travel_class: '2', layover_duration: '90,480', exclude_conns: NOE }),
   // Dieselbe Strecke, aber wie aus den USA gebucht, in Dollar.
   us: async () => {
@@ -87,13 +94,14 @@ if (W_HIN || W_RUECK) {
     if (voll()) { if (!alt[id]?.f?.length) alt[id] = { t: now, f: [], full: true }; continue; }
     let f = [];
     if (road) for (const to of ['DEN', 'LAX']) f.push(...best(list(await search({ ...days, arrival_id: to, stops: '1', deep_search: 'true' })).map((o) => ({ ...row(o), to })).filter(sane), 2));
+    if (road) f.push(...vegas(await search({ ...days, arrival_id: 'LAS', ...VEGAS })).filter(sane));
     else {
       for (const p of W_FLEX === '1' ? [{ layover_duration: '120,420' }] : [{ layover_duration: '120,420' }, {}]) {
         f = wahl(list(await search({ ...days, deep_search: 'true', exclude_conns: NO, ...p })), 6).map((o) => ({ ...row(o), token: o.departure_token })).filter(sane); if (f.length) break;
       }
       f = f.filter((x) => x.price <= f[0].price * 2);
     }
-    alt[id] = { ...(alt[id]?.scan ? { scan: true } : {}), e: 1, t: now, f };
+    alt[id] = { ...(alt[id]?.scan ? { scan: true } : {}), e: 1, v: road ? 1 : undefined, t: now, f };
   }
   // Zum günstigsten Tag die passende Rückverbindung holen.
   if (!road) {
@@ -120,7 +128,7 @@ const run = async (n) => { const f = await JOBS[n](); if (f) jobs[n] = { t: now,
 await run('main');
 const andere = Object.keys(JOBS).filter((n) => n !== 'main'), fresh = andere.filter((n) => !jobs[n]);
 // Kontingent schonen: pro Lauf ein großer oder zwei kleine Aufträge, und nur wenn sie alt genug sind.
-const BIG = ['us', 'direktDEN', 'direktLAX', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = andere.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 140 : 70) * 36e5).sort((x, y) => when(x) - when(y));
+const BIG = ['us', 'direktDEN', 'direktLAX', 'vegas', 'koffer'], when = (n) => jobs[n].miss ?? jobs[n].t, due = andere.filter((n) => jobs[n] && now - when(n) > (BIG.includes(n) ? 140 : 70) * 36e5).sort((x, y) => when(x) - when(y));
 const todo = fresh.length ? fresh : BIG.includes(due[0]) ? due.slice(0, 1) : due.filter((n) => !BIG.includes(n)).slice(0, 2);
 for (const n of todo) await run(n);
 
@@ -154,11 +162,11 @@ for (const n of ['main', 'kurz', 'lax', 'ewr']) for (const f of young(n, 48) ?? 
 const all = [...seen.values()].map(clean).sort((x, y) => x.price - y.price), flights = all.filter((f) => f.price <= all[0].price * 2);
 console.log('Abfragen:', count, 'Verbindungen:', flights.length, 'Aufträge:', todo.join(' '));
 if (!flights.length) { console.log('Keine passende Verbindung gefunden, alter Stand bleibt.'); process.exit(0); }
-const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 200)?.bag ?? null, LAX: young('direktLAX', 200)?.bag ?? null }, extra = bags.PHX?.mit ? Math.max(0, bags.PHX.mit.price - bags.PHX.base.price) : null;
+const bags = { PHX: jobs.koffer?.f ?? null, DEN: young('direktDEN', 200)?.bag ?? null, LAX: young('direktLAX', 200)?.bag ?? null, LAS: young('vegas', 200)?.bag ?? null }, extra = bags.PHX?.mit ? Math.max(0, bags.PHX.mit.price - bags.PHX.base.price) : null;
 // Die Grenze gilt für den Preis mit Koffer und mindestens zwei Stunden Umstieg.
 const hit = extra != null && Math.min(...flights.filter((f) => f.lay >= 120).map((f) => f.price)) + extra <= trip.alarm;
 const history = [...(old?.history ?? []), [now, flights[0].price]].slice(-400);
-merk([...flights, ...Object.values(alt).flatMap((a) => [...a.f, ...(a.back ? [a.back] : [])]), ...Object.values(bags).map((b) => b?.back), ...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])]);
-const data = { ewr: !!(jobs.ewr && (jobs.ewr.miss ?? jobs.ewr.t)), typen, rest, pause: old?.pause, t: now, trip, flights, road: [...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? [])], up: { prem: young('prem', 200)?.map(clean)[0] ?? null }, bags, us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, wunsch: old?.wunsch, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
+merk([...flights, ...Object.values(alt).flatMap((a) => [...a.f, ...(a.back ? [a.back] : [])]), ...Object.values(bags).map((b) => b?.back), ...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? []), ...(young('vegas', 200)?.f ?? [])]);
+const data = { ewr: !!(jobs.ewr && (jobs.ewr.miss ?? jobs.ewr.t)), typen, rest, pause: old?.pause, t: now, trip, flights, road: [...(young('direktDEN', 200)?.f ?? []), ...(young('direktLAX', 200)?.f ?? []), ...(young('vegas', 200)?.f ?? [])], vegas: !!jobs.vegas, up: { prem: young('prem', 200)?.map(clean)[0] ?? null }, bags, us: jobs.us?.f ? { t: jobs.us.t, ...jobs.us.f } : null, history, url, hit, jobs, alt, wunsch: old?.wunsch, ins: insMain, tage: tage.map((x) => x.id), used: old?.used, start: START_TOKEN || undefined };
 await save(data);
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `alarm=${hit && !old?.hit}\n`);
